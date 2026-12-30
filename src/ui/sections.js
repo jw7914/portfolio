@@ -40,6 +40,7 @@ const ICONS = {
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
   cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>`,
   graduationCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+  send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
 };
 
 const ROLE_ICON_MAP = {
@@ -370,7 +371,9 @@ function normalizeContactChannels(portfolioData) {
 export function renderContactSection(portfolioData) {
   const profile = portfolioData?.PROFILE || {};
   const contactInfo = portfolioData?.CONTACT_INFO || {};
-  const channels = normalizeContactChannels(portfolioData);
+  const channels = normalizeContactChannels(portfolioData).filter(
+    (ch) => ch.id === "github" || ch.id === "linkedin"
+  );
 
   return `
     <section id="contact" class="page-section" aria-labelledby="contact-heading">
@@ -384,11 +387,62 @@ export function renderContactSection(portfolioData) {
 
         <div class="contact-grid">
           <div class="contact-left">
-            <div class="contact-cards">
+            <div class="contact-form-card">
+              <form class="contact-form" data-contact-form>
+                <div class="contact-form-row">
+                  <div class="form-field">
+                    <label class="form-label" for="name">Name</label>
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      class="form-input"
+                      placeholder="Your Name"
+                      autocomplete="name"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-field">
+                    <label class="form-label" for="email">Email</label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      class="form-input"
+                      placeholder="you@example.com"
+                      autocomplete="email"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="Message">Message</label>
+                  <textarea
+                    id="Message"
+                    name="Message"
+                    rows="5"
+                    class="form-textarea"
+                    placeholder="Your Message"
+                    required
+                  ></textarea>
+                </div>
+
+                <button type="submit" class="btn btn--primary contact-submit-btn" data-contact-submit>
+                  <span class="contact-submit-icon" data-contact-submit-icon>${ICONS.send}</span>
+                  <span data-contact-submit-label>Send Message</span>
+                </button>
+
+                <div class="contact-status-slot" aria-live="polite" data-contact-status></div>
+              </form>
+            </div>
+
+            <div class="contact-quick-grid">
               ${channels
                 .map(
                   (ch) => `
-                <div class="contact-card">
+                <div class="contact-quick-card">
                   <a
                     class="contact-card-main"
                     href="${escapeHtml(ch.url)}"
@@ -399,7 +453,6 @@ export function renderContactSection(portfolioData) {
                     <span class="contact-card-text">
                       <span class="contact-card-label">${escapeHtml(ch.label)}</span>
                       <span class="contact-card-handle">${escapeHtml(ch.handle)}</span>
-                      ${ch.description ? `<span class="contact-card-desc">${escapeHtml(ch.description)}</span>` : ""}
                     </span>
                   </a>
 
@@ -412,7 +465,6 @@ export function renderContactSection(portfolioData) {
                       title="Copy ${escapeHtml(ch.label)} URL"
                     >
                       ${ICONS.copy}
-                      <span>Copy</span>
                     </button>
                     <a
                       class="contact-btn"

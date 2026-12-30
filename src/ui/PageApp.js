@@ -6,8 +6,10 @@
  * - Contact Cards + Embedded Developer Shell
  */
 
+import emailjs from "@emailjs/browser";
 import {
   NAV_SECTIONS,
+  escapeHtml,
   renderContactSection,
   renderExperienceSection,
   renderFooter,
@@ -16,6 +18,10 @@ import {
   renderSkillsSection,
 } from "./sections.js";
 import { TerminalWidget } from "./TerminalWidget.js";
+
+const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC;
 
 async function copyTextToClipboard(text) {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -72,6 +78,7 @@ export class PageApp {
     this._navSectionEls = [];
 
     this._onClick = this._handleClick.bind(this);
+    this._onContactSubmit = this._handleContactSubmit.bind(this);
     this._onWindowScroll = this._scheduleTimelineUpdate.bind(this);
     this._onWindowResize = this._handleTimelineResize.bind(this);
 
@@ -104,6 +111,11 @@ export class PageApp {
     this.skillsTooltipDotEl = this.rootEl.querySelector("[data-skills-tooltip-dot]");
     this.skillsTooltipNameEl = this.rootEl.querySelector("[data-skills-tooltip-name]");
     this.skillsTooltipCatEl = this.rootEl.querySelector("[data-skills-tooltip-cat]");
+    this.contactFormEl = this.rootEl.querySelector("[data-contact-form]");
+    this.contactSubmitBtn = this.rootEl.querySelector("[data-contact-submit]");
+    this.contactSubmitLabel = this.rootEl.querySelector("[data-contact-submit-label]");
+    this.contactSubmitIcon = this.rootEl.querySelector("[data-contact-submit-icon]");
+    this.contactStatusEl = this.rootEl.querySelector("[data-contact-status]");
     this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
     this.toastEl = this.rootEl.querySelector("[data-page-toast]");
     this.navLinks = Array.from(this.rootEl.querySelectorAll(".nav-link[data-nav-section]"));
@@ -138,6 +150,75 @@ export class PageApp {
 
   _bindEvents() {
     this.rootEl.addEventListener("click", this._onClick);
+    this.contactFormEl?.addEventListener("submit", this._onContactSubmit);
+  }
+
+  _setContactStatus(type, message) {
+    if (!this.contactStatusEl) return;
+    if (!type || !message) {
+      this.contactStatusEl.innerHTML = "";
+      return;
+    }
+    const isSuccess = type === "success";
+    const iconSvg = isSuccess
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+    this.contactStatusEl.innerHTML = `
+      <p class="contact-alert contact-alert--${isSuccess ? "success" : "error"}">
+        ${iconSvg}
+        <span>${escapeHtml(message)}</span>
+      </p>
+    `;
+  }
+
+  _setContactLoading(loading) {
+    if (this.contactSubmitBtn) {
+      this.contactSubmitBtn.disabled = loading;
+      this.contactSubmitBtn.classList.toggle("is-loading", loading);
+    }
+    if (this.contactSubmitLabel) {
+      this.contactSubmitLabel.textContent = loading ? "Sending..." : "Send Message";
+    }
+    if (this.contactSubmitIcon) {
+      this.contactSubmitIcon.classList.toggle("is-spinning", loading);
+    }
+  }
+
+  _handleContactSubmit(e) {
+    e.preventDefault();
+    const formEl = this.contactFormEl;
+    if (!formEl) return;
+
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      this._setContactStatus(
+        "error",
+        "Email delivery isn't configured in this local environment. Please reach out via LinkedIn or GitHub."
+      );
+      return;
+    }
+
+    this._setContactLoading(true);
+    this._setContactStatus("", "");
+
+    emailjs
+      .sendForm(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, formEl, EMAILJS_PUBLIC_KEY)
+      .then(
+        () => {
+          this._setContactLoading(false);
+          this._setContactStatus(
+            "success",
+            "Message sent successfully! Thanks for reaching out."
+          );
+          formEl.reset();
+        },
+        () => {
+          this._setContactLoading(false);
+          this._setContactStatus(
+            "error",
+            "Failed to send message. Please try again."
+          );
+        }
+      );
   }
 
   _setupScrollSpy() {
@@ -388,6 +469,7 @@ export class PageApp {
     window.removeEventListener("scroll", this._onWindowScroll);
     window.removeEventListener("resize", this._onWindowResize);
     this.rootEl?.removeEventListener("click", this._onClick);
+    this.contactFormEl?.removeEventListener("submit", this._onContactSubmit);
     this.terminal?.dispose?.();
     if (this.rootEl) this.rootEl.innerHTML = "";
   }
