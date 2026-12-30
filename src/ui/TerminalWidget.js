@@ -146,6 +146,7 @@ export class TerminalWidget {
       onNavigateSection,
       onFilterSkills,
       onFocusContactForm,
+      onCommandRun,
     } = {}
   ) {
     this.mountEl = mountEl;
@@ -153,6 +154,7 @@ export class TerminalWidget {
     this.onNavigateSection = onNavigateSection || null;
     this.onFilterSkills = onFilterSkills || null;
     this.onFocusContactForm = onFocusContactForm || null;
+    this.onCommandRun = onCommandRun || null;
 
     this.history = [];
     this.historyIndex = -1;
@@ -175,25 +177,17 @@ export class TerminalWidget {
     this.mountEl.innerHTML = `
       <div class="cli-terminal" role="region" aria-label="Interactive Developer Shell">
         <div class="cli-terminal-header">
-          <div class="cli-terminal-title-group">
-            <span class="cli-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </span>
-            <span class="cli-terminal-title">~/jason-wu</span>
-            <span class="cli-status-badge" data-cli-status>standby</span>
-          </div>
-          <div class="cli-quick-pills">
-            <button type="button" class="cli-quick-pill" data-cli-run="repos">repos</button>
-            <button type="button" class="cli-quick-pill" data-cli-run="time">time</button>
-            <button type="button" class="cli-quick-pill" data-cli-run="ping">ping</button>
-            <button type="button" class="cli-quick-pill" data-cli-run="help">help</button>
-          </div>
+          <span class="cli-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="cli-terminal-title">jw7914@sf — zsh</span>
+          <span class="cli-header-spacer" aria-hidden="true"></span>
         </div>
 
         <div class="cli-terminal-output" aria-live="polite"></div>
 
         <div class="cli-terminal-input-row">
-          <span class="cli-prompt">~/jason-wu<span class="cli-prompt-symbol">$</span></span>
+          <span class="cli-prompt"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span>
           <input
             type="text"
             class="cli-input"
@@ -201,7 +195,7 @@ export class TerminalWidget {
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="type 'repos', 'time', 'ping', or 'help'..."
+            placeholder="help"
             aria-label="Terminal command input"
           />
         </div>
@@ -211,7 +205,6 @@ export class TerminalWidget {
     this.rootEl = this.mountEl.querySelector(".cli-terminal");
     this.outputEl = this.mountEl.querySelector(".cli-terminal-output");
     this.inputEl = this.mountEl.querySelector(".cli-input");
-    this.statusEl = this.mountEl.querySelector("[data-cli-status]");
 
     this.inputEl.addEventListener("keydown", this._onKeyDown);
     this.inputEl.addEventListener("focus", this._onInputFocus);
@@ -219,7 +212,7 @@ export class TerminalWidget {
   }
 
   _printStandby() {
-    this._appendLine("projection standby — scroll into view or click to wake...", "muted");
+    this._appendLine("Last login: waiting for optical lock...", "muted");
   }
 
   _clearWakeTimers() {
@@ -282,8 +275,13 @@ export class TerminalWidget {
       "muted"
     );
 
-    this._appendLine(
-      "Commands: repos · time · ping · env · copy · open · contact · focus · help",
+    this._appendHtmlLine(
+      `try: ${["repos", "time", "ping", "env", "contact", "help"]
+        .map(
+          (c) =>
+            `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+        )
+        .join("  ")}`,
       "muted"
     );
 
@@ -309,10 +307,6 @@ export class TerminalWidget {
     this._awake = true;
 
     this.rootEl?.classList.add("is-awake");
-    if (this.statusEl) {
-      this.statusEl.textContent = "ready";
-      this.statusEl.classList.add("is-ready");
-    }
 
     if (this.outputEl) {
       this.outputEl.innerHTML = "";
@@ -328,7 +322,7 @@ export class TerminalWidget {
 
     const cmdDiv = document.createElement("div");
     cmdDiv.className = "term-line term-line--cmd";
-    cmdDiv.innerHTML = `<span class="term-prompt-tag">~/jason-wu $</span><span data-typing-cmd></span>`;
+    cmdDiv.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span><span data-typing-cmd></span>`;
     this.outputEl.appendChild(cmdDiv);
     const typingEl = cmdDiv.querySelector("[data-typing-cmd]");
 
@@ -476,6 +470,7 @@ export class TerminalWidget {
     const parts = trimmed.split(/\s+/);
     const cmd = parts[0].toLowerCase();
     const args = parts.slice(1);
+    this.onCommandRun?.(cmd);
 
     switch (cmd) {
       case "help":
@@ -526,19 +521,25 @@ export class TerminalWidget {
   }
 
   _cmdHelp() {
-    const lines = [
-      "Available utilities:",
-      "  repos                                 Fetch 5 most recently updated GitHub repos",
-      "  time                                  Live SF, NYC, UTC & local timezone sync",
-      "  ping                                  Measure live HTTP round-trip latency",
-      "  env                                   Display viewport, WebGL2 GPU & client info",
-      "  copy <github|linkedin|url>            Copy link directly to clipboard",
-      "  open <github|linkedin>                Open profile in a new tab",
-      "  contact                               Jump to Get in Touch & focus message form",
-      "  focus <all|languages|frameworks|databases|tools>  Filter 3D skills orbit",
-      "  clear                                 Clear terminal output",
+    this._appendLine("Available commands:", "system");
+    const rows = [
+      ["repos", "repos", "Fetch 5 most recently updated GitHub repos"],
+      ["time", "time", "Live SF, NYC, UTC & local timezone sync"],
+      ["ping", "ping", "Measure live HTTP round-trip latency"],
+      ["env", "env", "Display viewport, WebGL2 GPU & client info"],
+      ["copy github", "copy <github|linkedin|url>", "Copy link directly to clipboard"],
+      ["open github", "open <github|linkedin>", "Open profile in a new tab"],
+      ["contact", "contact", "Jump to Get in Touch & focus message form"],
+      ["focus languages", "focus <all|languages|frameworks|databases|tools>", "Filter 3D skills orbit"],
+      ["clear", "clear", "Clear terminal output"],
     ];
-    lines.forEach((line, idx) => this._appendLine(line, idx === 0 ? "system" : "default"));
+    rows.forEach(([runCmd, label, desc]) => {
+      const padded = label.padEnd(48);
+      const trailingSpaces = padded.slice(label.length);
+      this._appendHtmlLine(
+        `  <button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(runCmd)}">${escapeHtml(label)}</button>${escapeHtml(trailingSpaces)}<span class="term-help-desc">${escapeHtml(desc)}</span>`
+      );
+    });
   }
 
   _cmdRepos() {
@@ -719,7 +720,7 @@ export class TerminalWidget {
   _appendCommandEcho(cmdText) {
     const div = document.createElement("div");
     div.className = "term-line term-line--cmd";
-    div.innerHTML = `<span class="term-prompt-tag">~/jason-wu $</span>${escapeHtml(cmdText)}`;
+    div.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span>${escapeHtml(cmdText)}`;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
     return div;

@@ -73,11 +73,15 @@ export class PageApp {
     };
 
     this._toastTimer = null;
+    this._projectorPulseTimer = null;
     this._timelineResizeObserver = null;
     this._timelineHeight = 0;
     this._scrollRaf = 0;
+    this._tiltRaf = 0;
     this._navSectionEls = [];
     this._terminalAwoke = false;
+    this._terminalScroll = { rotX: 44, scale: 0.76, transY: 96, opacity: 0.14, wake: 0 };
+    this._terminalTilt = { curX: 0, curY: 0, targetX: 0, targetY: 0 };
     this._prefersReducedMotion = Boolean(
       typeof window !== "undefined" &&
         window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
@@ -87,6 +91,8 @@ export class PageApp {
     this._onContactSubmit = this._handleContactSubmit.bind(this);
     this._onWindowScroll = this._scheduleTimelineUpdate.bind(this);
     this._onWindowResize = this._handleTimelineResize.bind(this);
+    this._onStagePointerMove = this._handleStagePointerMove.bind(this);
+    this._onStagePointerLeave = this._handleStagePointerLeave.bind(this);
 
     this._renderPage();
     this._cacheNodes();
@@ -127,6 +133,7 @@ export class PageApp {
     this.contactStatusEl = this.rootEl.querySelector("[data-contact-status]");
     this.terminalStageEl = this.rootEl.querySelector("[data-terminal-stage]");
     this.terminal3dEl = this.rootEl.querySelector("[data-terminal-3d]");
+    this.terminalProjectorEl = this.rootEl.querySelector("[data-terminal-projector]");
     this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
     this.toastEl = this.rootEl.querySelector("[data-page-toast]");
     this.siteNavEl = this.rootEl.querySelector("[data-site-nav]");
@@ -162,12 +169,101 @@ export class PageApp {
         const nameInput = this.rootEl.querySelector("#name");
         setTimeout(() => nameInput?.focus?.({ preventScroll: true }), 420);
       },
+      onCommandRun: () => {
+        this._pulseProjector();
+      },
     });
   }
 
   _bindEvents() {
     this.rootEl.addEventListener("click", this._onClick);
     this.contactFormEl?.addEventListener("submit", this._onContactSubmit);
+    if (this.terminalStageEl && !this._prefersReducedMotion) {
+      this.terminalStageEl.addEventListener("pointermove", this._onStagePointerMove);
+      this.terminalStageEl.addEventListener("pointerleave", this._onStagePointerLeave);
+    }
+  }
+
+  _pulseProjector() {
+    if (!this.terminalStageEl) return;
+    this.terminalStageEl.classList.remove("is-pulsing");
+    this.terminalProjectorEl?.classList.remove("is-pulsing");
+    // Force reflow so consecutive commands re-trigger the pulse smoothly
+    void this.terminalStageEl.offsetWidth;
+    this.terminalStageEl.classList.add("is-pulsing");
+    this.terminalProjectorEl?.classList.add("is-pulsing");
+    if (this._projectorPulseTimer) clearTimeout(this._projectorPulseTimer);
+    this._projectorPulseTimer = setTimeout(() => {
+      this.terminalStageEl?.classList.remove("is-pulsing");
+      this.terminalProjectorEl?.classList.remove("is-pulsing");
+    }, 380);
+  }
+
+  _handleStagePointerMove(e) {
+    if (!this.terminal3dEl || this._prefersReducedMotion) return;
+    const rect = this.terminal3dEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const rx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    const ry = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    const nx = rx * 2 - 1;
+    const ny = ry * 2 - 1;
+
+    const inputFocused = document.activeElement === this.terminal?.inputEl;
+    const maxY = inputFocused ? 2.5 : 7.0;
+    const maxX = inputFocused ? 2.0 : 5.5;
+
+    this._terminalTilt.targetY = nx * maxY;
+    this._terminalTilt.targetX = -ny * maxX;
+
+    this.terminal3dEl.style.setProperty("--mx", `${(rx * 100).toFixed(1)}%`);
+    this.terminal3dEl.style.setProperty("--my", `${(ry * 100).toFixed(1)}%`);
+    this.terminal3dEl.style.setProperty("--hover", "1");
+
+    this._ensureTiltLoop();
+  }
+
+  _handleStagePointerLeave() {
+    if (!this.terminal3dEl) return;
+    this._terminalTilt.targetX = 0;
+    this._terminalTilt.targetY = 0;
+    this.terminal3dEl.style.setProperty("--hover", "0");
+    this._ensureTiltLoop();
+  }
+
+  _ensureTiltLoop() {
+    if (this._tiltRaf || this._prefersReducedMotion) return;
+    const step = () => {
+      const t = this._terminalTilt;
+      t.curX += (t.targetX - t.curX) * 0.16;
+      t.curY += (t.targetY - t.curY) * 0.16;
+
+      const settled =
+        Math.abs(t.targetX - t.curX) < 0.03 && Math.abs(t.targetY - t.curY) < 0.03;
+      if (settled) {
+        t.curX = t.targetX;
+        t.curY = t.targetY;
+      }
+
+      this._applyTerminalTransform();
+
+      if (!settled) {
+        this._tiltRaf = requestAnimationFrame(step);
+      } else {
+        this._tiltRaf = 0;
+      }
+    };
+    this._tiltRaf = requestAnimationFrame(step);
+  }
+
+  _applyTerminalTransform() {
+    if (!this.terminal3dEl) return;
+    const s = this._terminalScroll;
+    const t = this._terminalTilt;
+    const rotX = s.rotX + t.curX;
+    const rotY = t.curY;
+    this.terminal3dEl.style.transform = `translate3d(0, ${s.transY.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${s.scale.toFixed(4)})`;
+    this.terminal3dEl.style.opacity = s.opacity.toFixed(3);
   }
 
   _setContactStatus(type, message) {
@@ -322,8 +418,8 @@ export class PageApp {
     if (!this.terminalStageEl || !this.terminal3dEl) return;
 
     if (this._prefersReducedMotion) {
-      this.terminal3dEl.style.transform = "translate3d(0, 0px, 0) rotateX(0deg) scale(1)";
-      this.terminal3dEl.style.opacity = "1";
+      this._terminalScroll = { rotX: 0, scale: 1, transY: 0, opacity: 1, wake: 1 };
+      this._applyTerminalTransform();
       this.terminalStageEl.style.setProperty("--wake", "1");
       this.terminal3dEl.style.setProperty("--wake", "1");
       if (!this._terminalAwoke) {
@@ -343,14 +439,16 @@ export class PageApp {
     const p = clamp((startY - rect.top) / Math.max(1, startY - endY), 0, 1);
     const e = 1 - Math.pow(1 - p, 2.2);
 
-    const rotX = (1 - e) * 34;
-    const scale = 0.84 + e * 0.16;
-    const transY = (1 - e) * 74;
-    const opacity = 0.24 + e * 0.76;
-    const wakeStr = e.toFixed(3);
+    this._terminalScroll = {
+      rotX: (1 - e) * 44,
+      scale: 0.76 + e * 0.24,
+      transY: (1 - e) * 96,
+      opacity: 0.14 + e * 0.86,
+      wake: e,
+    };
 
-    this.terminal3dEl.style.transform = `translate3d(0, ${transY.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-    this.terminal3dEl.style.opacity = opacity.toFixed(3);
+    const wakeStr = e.toFixed(3);
+    this._applyTerminalTransform();
     this.terminalStageEl.style.setProperty("--wake", wakeStr);
     this.terminal3dEl.style.setProperty("--wake", wakeStr);
 
@@ -532,12 +630,16 @@ export class PageApp {
 
   dispose() {
     if (this._toastTimer) clearTimeout(this._toastTimer);
+    if (this._projectorPulseTimer) clearTimeout(this._projectorPulseTimer);
     if (this._scrollRaf) cancelAnimationFrame(this._scrollRaf);
+    if (this._tiltRaf) cancelAnimationFrame(this._tiltRaf);
     this._timelineResizeObserver?.disconnect();
     window.removeEventListener("scroll", this._onWindowScroll);
     window.removeEventListener("resize", this._onWindowResize);
     this.rootEl?.removeEventListener("click", this._onClick);
     this.contactFormEl?.removeEventListener("submit", this._onContactSubmit);
+    this.terminalStageEl?.removeEventListener("pointermove", this._onStagePointerMove);
+    this.terminalStageEl?.removeEventListener("pointerleave", this._onStagePointerLeave);
     this.terminal?.dispose?.();
     if (this.rootEl) this.rootEl.innerHTML = "";
   }

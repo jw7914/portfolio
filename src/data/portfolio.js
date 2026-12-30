@@ -64,6 +64,18 @@ export const EXPERIENCES = [
     ],
   },
   {
+    id: "nyu-databases-ca",
+    date: "Jan 2024 - May 2026",
+    role: "Introduction to Databases Course Assistant",
+    company: "New York University Tandon CSE Department",
+    location: "",
+    tags: ["MySQL", "Flask", "Node.js", "Relational Databases"],
+    bullets: [
+      "Facilitated technical support during weekly office hours for a class of 50+ students, guiding them through MySQL database setup and coding assignments, equipping students to build and query relational databases.",
+      "Provided guidance to students to connect front-end user interfaces with a back-end web framework with Flask or Node.js, enabling multi-user interactions on a shared database through web hosting and port forwarding.",
+    ],
+  },
+  {
     id: "google-yt-music",
     date: "May 2025 - Aug 2025",
     role: "Software Engineer Intern",
@@ -75,18 +87,6 @@ export const EXPERIENCES = [
       "Developed and validated the end-to-end flow of notification delivery, leveraging an ETL pipeline to listen to publisher-subscriber messages in real-time to ingest relevant data sources, enabling event-based notifications.",
       "Integrated cross-functional team feedback from Notifications, Playlists, Shorts, and internal teams to adhere to system specifications along with supporting ongoing migrations with appropriate unit tests.",
       "Secured approval from UX and Product Management to launch and ramp up the new YouTube notification, ensuring alignment with product strategy and user experience best practices.",
-    ],
-  },
-  {
-    id: "nyu-databases-ca",
-    date: "Jan 2024 - Present",
-    role: "Introduction to Databases Course Assistant",
-    company: "New York University Tandon CSE Department",
-    location: "",
-    tags: ["MySQL", "Flask", "Node.js", "Relational Databases"],
-    bullets: [
-      "Facilitated technical support during weekly office hours for a class of 50+ students, guiding them through MySQL database setup and coding assignments, equipping students to build and query relational databases.",
-      "Provided guidance to students to connect front-end user interfaces with a back-end web framework with Flask or Node.js, enabling multi-user interactions on a shared database through web hosting and port forwarding.",
     ],
   },
   {

@@ -327,8 +327,11 @@ export function renderTerminalSection() {
 
         <div class="terminal-scroll-stage" data-terminal-stage>
           <div class="terminal-3d-shell" data-terminal-3d>
+            <div class="terminal-holo-depth terminal-holo-depth-2" aria-hidden="true"></div>
+            <div class="terminal-holo-depth terminal-holo-depth-1" aria-hidden="true"></div>
             <div class="terminal-bezel-glow" aria-hidden="true"></div>
             <div class="terminal-mount-host" data-terminal-mount></div>
+            <div class="terminal-holo-sheen" aria-hidden="true"></div>
             <div class="terminal-bottom-catchlight" aria-hidden="true"></div>
           </div>
 
@@ -338,17 +341,17 @@ export function renderTerminalSection() {
             <svg class="terminal-beam-rays" viewBox="0 0 1000 120" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="terminalBeamRayGrad" x1="0" y1="1" x2="0" y2="0">
-                  <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.42" />
-                  <stop offset="45%" stop-color="#93c5fd" stop-opacity="0.16" />
-                  <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.02" />
+                  <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.52" />
+                  <stop offset="45%" stop-color="#93c5fd" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.04" />
                 </linearGradient>
               </defs>
-              <line x1="400" y1="120" x2="80" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
-              <line x1="600" y1="120" x2="920" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+              <line x1="400" y1="120" x2="80" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+              <line x1="600" y1="120" x2="920" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.3" vector-effect="non-scaling-stroke" />
             </svg>
           </div>
 
-          <div class="terminal-projector-base" aria-hidden="true">
+          <div class="terminal-projector-base" data-terminal-projector aria-hidden="true">
             <div class="terminal-projector-lens"></div>
             <div class="terminal-projector-pool"></div>
           </div>
