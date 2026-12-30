@@ -42,9 +42,6 @@ const ICONS = {
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
   cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>`,
   graduationCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
-  mapPin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
-  code: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
-  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
 };
 
@@ -119,28 +116,29 @@ export function renderHeroSection(portfolioData) {
         <div class="hero-editorial">
           <h1 id="hero-heading" class="hero-title">Hi, I'm ${escapeHtml(profile.name || "Jason Wu")}.</h1>
 
-          <div class="hero-meta-chips" aria-label="Quick overview">
-            <span class="hero-chip hero-chip--role">
-              <span class="hero-chip-dot" aria-hidden="true"></span>
-              ${ICONS.briefcase}
-              <span>SWE @ Google</span>
-            </span>
-            <span class="hero-chip">
-              ${ICONS.mapPin}
-              <span>${escapeHtml(profile.location || "San Francisco Bay Area")}</span>
-            </span>
-            <span class="hero-chip">
-              ${ICONS.graduationCap}
-              <span>NYU Tandon</span>
-            </span>
-            <span class="hero-chip">
-              ${ICONS.code}
-              <span>B.S. Computer Science</span>
-            </span>
-            <span class="hero-chip">
-              ${ICONS.shield}
-              <span>Minor in Cybersecurity</span>
-            </span>
+          <div class="hero-spec-bar" aria-label="Role and education overview">
+            <div class="hero-spec-cell">
+              <div class="hero-spec-icon hero-spec-icon--role" aria-hidden="true">
+                ${ICONS.briefcase}
+                <span class="hero-spec-dot"></span>
+              </div>
+              <div class="hero-spec-text">
+                <span class="hero-spec-label">ROLE</span>
+                <span class="hero-spec-value">SWE @ Google</span>
+                <span class="hero-spec-sub">${escapeHtml(profile.location || "San Francisco Bay Area")}</span>
+              </div>
+            </div>
+
+            <div class="hero-spec-cell">
+              <div class="hero-spec-icon" aria-hidden="true">
+                ${ICONS.graduationCap}
+              </div>
+              <div class="hero-spec-text">
+                <span class="hero-spec-label">EDUCATION</span>
+                <span class="hero-spec-value">NYU Tandon</span>
+                <span class="hero-spec-sub">B.S. CS · Minor in Cybersecurity</span>
+              </div>
+            </div>
           </div>
 
           <div class="hero-cta-row">
@@ -151,23 +149,8 @@ export function renderHeroSection(portfolioData) {
             <a href="#skills" class="btn" data-nav-section="skills">
               <span>Skills</span>
             </a>
-            <a
-              href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}"
-              class="btn btn--ghost"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              ${ICONS.github}
-              <span>GitHub</span>
-            </a>
-            <a
-              href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
-              class="btn btn--ghost"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              ${ICONS.linkedin}
-              <span>LinkedIn</span>
+            <a href="#contact" class="btn" data-nav-section="contact">
+              <span>Contact</span>
             </a>
           </div>
         </div>
