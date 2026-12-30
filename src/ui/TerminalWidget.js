@@ -49,6 +49,23 @@ async function copyText(text) {
   }
 }
 
+function formatLastLogin(date) {
+  try {
+    const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(date);
+    const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(date);
+    const day = String(date.getDate()).padStart(2, " ");
+    const time = new Intl.DateTimeFormat("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+    return `${weekday} ${month} ${day} ${time}`;
+  } catch {
+    return date.toUTCString();
+  }
+}
+
 function formatClock(date, timeZone) {
   try {
     return new Intl.DateTimeFormat("en-US", {
@@ -182,14 +199,14 @@ export class TerminalWidget {
           <span class="cli-dots" aria-hidden="true">
             <span></span><span></span><span></span>
           </span>
-          <span class="cli-terminal-title">jw7914@sf — zsh</span>
+          <span class="cli-terminal-title">guest@jw7914.com — zsh</span>
           <span class="cli-header-spacer" aria-hidden="true"></span>
         </div>
 
         <div class="cli-terminal-output" aria-live="polite"></div>
 
         <div class="cli-terminal-input-row">
-          <span class="cli-prompt"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span>
+          <span class="cli-prompt"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></span>
           <input
             type="text"
             class="cli-input"
@@ -214,7 +231,7 @@ export class TerminalWidget {
   }
 
   _printStandby() {
-    this._appendLine("Last login: waiting for optical lock...", "muted");
+    this._appendLine("Last login: waiting for optical lock on ttys001 — jw7914.com", "muted");
   }
 
   _clearWakeTimers() {
@@ -268,44 +285,46 @@ export class TerminalWidget {
     this.outputEl.innerHTML = "";
     this._bootLines = [];
 
-    const envCmd = this._appendCommandEcho("env");
-    const gpu = probeWebGLInfo();
     const now = new Date();
+    const gpu = probeWebGLInfo();
     const sfClock = formatClock(now, "America/Los_Angeles");
     const offsetText = describeOffsetFromSF(now);
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
-
-    const envViewport = this._appendLine(
-      `  viewport   ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR`,
-      "default"
-    );
-    const envGraphics = this._appendLine(
-      `  graphics   ${gpu.version} · ${gpu.renderer}`,
-      "default"
-    );
-    const envTime = this._appendLine(
-      `  sf time    ${sfClock}  (${offsetText} · ${tz})`,
-      "system"
-    );
-
-    const pingCmd = this._appendCommandEcho("ping");
     const origin = window.location.origin;
-    const pingLine = this._appendLine(`  probing ${origin} ...`, "muted");
 
-    const hintLine = this._appendHtmlLine(
-      `try: ${["repos", "time", "ping", "env", "contact", "help", "clear"]
-        .map(
-          (c) =>
-            `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`
-        )
-        .join(" · ")}`,
+    const loginLine = this._appendLine(
+      `Last login: ${formatLastLogin(now)} on ttys001 — jw7914.com`,
       "muted"
     );
 
-    this._bootCmdLine = envCmd;
-    this._bootLines = [envViewport, envGraphics, envTime, pingCmd, pingLine, hintLine];
+    const hostLine = this._appendLine(
+      `  host      San Francisco, CA · ${sfClock} (${offsetText})`,
+      "system"
+    );
 
-    // Live non-blocking HTTP HEAD ping updating pingLine in place
+    const clientLine = this._appendLine(
+      `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer}) · ${tz}`,
+      "default"
+    );
+
+    const latencyLine = this._appendLine(
+      `  latency   probing ${origin} ...`,
+      "muted"
+    );
+
+    const cmdWord = (c) =>
+      `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+
+    const hintLine = this._appendHtmlLine(
+      `Type ${cmdWord("help")} for commands (${["repos", "time", "ping", "env", "contact", "clear"]
+        .map(cmdWord)
+        .join(", ")}).`,
+      "muted"
+    );
+
+    this._bootLines = [loginLine, hostLine, clientLine, latencyLine, hintLine];
+
+    // Live non-blocking HTTP HEAD ping updating latencyLine in place
     const probeUrl = `${origin}/logo.svg`;
     (async () => {
       const samples = [];
@@ -323,16 +342,16 @@ export class TerminalWidget {
           // Ignore individual probe failure
         }
       }
-      if (this._disposed || !pingLine || !pingLine.isConnected) return;
+      if (this._disposed || !latencyLine || !latencyLine.isConnected) return;
       if (samples.length) {
         const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
         const min = Math.min(...samples);
         const max = Math.max(...samples);
-        pingLine.className = "term-line term-line--accent";
-        pingLine.textContent = `  ${origin}  ·  ${samples.length}/3 replies  ·  rtt min/avg/max ${min.toFixed(1)} / ${avg.toFixed(1)} / ${max.toFixed(1)} ms`;
+        latencyLine.className = "term-line term-line--accent";
+        latencyLine.textContent = `  latency   ${avg.toFixed(1)} ms avg to ${origin} (min ${min.toFixed(1)} / max ${max.toFixed(1)} ms)`;
       } else {
-        pingLine.className = "term-line term-line--muted";
-        pingLine.textContent = `  ${origin}  ·  live ping unavailable`;
+        latencyLine.className = "term-line term-line--muted";
+        latencyLine.textContent = `  latency   live probe unavailable (${origin})`;
       }
       this._scrollToBottom();
     })();
@@ -349,7 +368,6 @@ export class TerminalWidget {
     if (!this.rootEl) return;
     if (this._userInteracted) {
       this.rootEl.classList.add("is-awake");
-      if (this._bootCmdLine) this._bootCmdLine.style.opacity = "1";
       this._bootLines.forEach((el) => {
         if (el) el.style.opacity = "1";
       });
@@ -360,12 +378,9 @@ export class TerminalWidget {
     if (!this._awake) return;
 
     const reveal = (threshold) => Math.min(1, Math.max(0, (m - threshold) / 0.14));
-    if (this._bootCmdLine) {
-      this._bootCmdLine.style.opacity = reveal(0.36).toFixed(3);
-    }
-    const thresholds = [0.40, 0.44, 0.48, 0.54, 0.58, 0.66];
+    const thresholds = [0.36, 0.43, 0.50, 0.57, 0.65];
     this._bootLines.forEach((el, idx) => {
-      if (el) el.style.opacity = reveal(thresholds[idx] ?? 0.66).toFixed(3);
+      if (el) el.style.opacity = reveal(thresholds[idx] ?? 0.65).toFixed(3);
     });
   }
 
@@ -754,7 +769,7 @@ export class TerminalWidget {
   _appendCommandEcho(cmdText) {
     const div = document.createElement("div");
     div.className = "term-line term-line--cmd";
-    div.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span>${escapeHtml(cmdText)}`;
+    div.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></span>${escapeHtml(cmdText)}`;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
     return div;

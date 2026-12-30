@@ -77,11 +77,9 @@ export class PageApp {
     this._timelineResizeObserver = null;
     this._timelineHeight = 0;
     this._scrollRaf = 0;
-    this._tiltRaf = 0;
     this._navSectionEls = [];
     this._terminalAwoke = false;
     this._terminalScroll = { rotX: 54, scale: 0.66, transY: 96, opacity: 0.14, wake: 0 };
-    this._terminalTilt = { curX: 0, curY: 0, targetX: 0, targetY: 0 };
     this._prefersReducedMotion = Boolean(
       typeof window !== "undefined" &&
         window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
@@ -91,8 +89,6 @@ export class PageApp {
     this._onContactSubmit = this._handleContactSubmit.bind(this);
     this._onWindowScroll = this._scheduleTimelineUpdate.bind(this);
     this._onWindowResize = this._handleTimelineResize.bind(this);
-    this._onStagePointerMove = this._handleStagePointerMove.bind(this);
-    this._onStagePointerLeave = this._handleStagePointerLeave.bind(this);
 
     this._renderPage();
     this._cacheNodes();
@@ -179,10 +175,6 @@ export class PageApp {
   _bindEvents() {
     this.rootEl.addEventListener("click", this._onClick);
     this.contactFormEl?.addEventListener("submit", this._onContactSubmit);
-    if (this.terminalStageEl && !this._prefersReducedMotion) {
-      this.terminalStageEl.addEventListener("pointermove", this._onStagePointerMove);
-      this.terminalStageEl.addEventListener("pointerleave", this._onStagePointerLeave);
-    }
   }
 
   _pulseProjector() {
@@ -200,71 +192,10 @@ export class PageApp {
     }, 380);
   }
 
-  _handleStagePointerMove(e) {
-    if (!this.terminal3dEl || this._prefersReducedMotion) return;
-    const rect = this.terminal3dEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    const rx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-    const ry = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-    const nx = rx * 2 - 1;
-    const ny = ry * 2 - 1;
-
-    const inputFocused = document.activeElement === this.terminal?.inputEl;
-    const parallaxScale = 0.25 + this._terminalScroll.wake * 0.75;
-    const maxY = (inputFocused ? 2.5 : 7.0) * parallaxScale;
-    const maxX = (inputFocused ? 2.0 : 5.5) * parallaxScale;
-
-    this._terminalTilt.targetY = nx * maxY;
-    this._terminalTilt.targetX = -ny * maxX;
-
-    this.terminal3dEl.style.setProperty("--mx", `${(rx * 100).toFixed(1)}%`);
-    this.terminal3dEl.style.setProperty("--my", `${(ry * 100).toFixed(1)}%`);
-    this.terminal3dEl.style.setProperty("--hover", "1");
-
-    this._ensureTiltLoop();
-  }
-
-  _handleStagePointerLeave() {
-    if (!this.terminal3dEl) return;
-    this._terminalTilt.targetX = 0;
-    this._terminalTilt.targetY = 0;
-    this.terminal3dEl.style.setProperty("--hover", "0");
-    this._ensureTiltLoop();
-  }
-
-  _ensureTiltLoop() {
-    if (this._tiltRaf || this._prefersReducedMotion) return;
-    const step = () => {
-      const t = this._terminalTilt;
-      t.curX += (t.targetX - t.curX) * 0.16;
-      t.curY += (t.targetY - t.curY) * 0.16;
-
-      const settled =
-        Math.abs(t.targetX - t.curX) < 0.03 && Math.abs(t.targetY - t.curY) < 0.03;
-      if (settled) {
-        t.curX = t.targetX;
-        t.curY = t.targetY;
-      }
-
-      this._applyTerminalTransform();
-
-      if (!settled) {
-        this._tiltRaf = requestAnimationFrame(step);
-      } else {
-        this._tiltRaf = 0;
-      }
-    };
-    this._tiltRaf = requestAnimationFrame(step);
-  }
-
   _applyTerminalTransform() {
     if (!this.terminal3dEl) return;
     const s = this._terminalScroll;
-    const t = this._terminalTilt;
-    const rotX = s.rotX + t.curX;
-    const rotY = t.curY;
-    this.terminal3dEl.style.transform = `translate3d(0, ${s.transY.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${s.scale.toFixed(4)})`;
+    this.terminal3dEl.style.transform = `translate3d(0, ${s.transY.toFixed(1)}px, 0) rotateX(${s.rotX.toFixed(2)}deg) scale(${s.scale.toFixed(4)})`;
     this.terminal3dEl.style.opacity = s.opacity.toFixed(3);
   }
 
@@ -683,14 +614,11 @@ export class PageApp {
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._projectorPulseTimer) clearTimeout(this._projectorPulseTimer);
     if (this._scrollRaf) cancelAnimationFrame(this._scrollRaf);
-    if (this._tiltRaf) cancelAnimationFrame(this._tiltRaf);
     this._timelineResizeObserver?.disconnect();
     window.removeEventListener("scroll", this._onWindowScroll);
     window.removeEventListener("resize", this._onWindowResize);
     this.rootEl?.removeEventListener("click", this._onClick);
     this.contactFormEl?.removeEventListener("submit", this._onContactSubmit);
-    this.terminalStageEl?.removeEventListener("pointermove", this._onStagePointerMove);
-    this.terminalStageEl?.removeEventListener("pointerleave", this._onStagePointerLeave);
     this.terminal?.dispose?.();
     if (this.rootEl) this.rootEl.innerHTML = "";
   }
