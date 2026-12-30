@@ -42,6 +42,7 @@ const ICONS = {
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
   cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>`,
   graduationCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+  googleG: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`,
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
 };
 
@@ -116,30 +117,18 @@ export function renderHeroSection(portfolioData) {
         <div class="hero-editorial">
           <h1 id="hero-heading" class="hero-title">Hi, I'm ${escapeHtml(profile.name || "Jason Wu")}.</h1>
 
-          <div class="hero-spec-bar" aria-label="Role and education overview">
-            <div class="hero-spec-cell">
-              <div class="hero-spec-icon hero-spec-icon--role" aria-hidden="true">
-                ${ICONS.briefcase}
-                <span class="hero-spec-dot"></span>
-              </div>
-              <div class="hero-spec-text">
-                <span class="hero-spec-label">ROLE</span>
-                <span class="hero-spec-value">SWE @ Google</span>
-                <span class="hero-spec-sub">${escapeHtml(profile.location || "San Francisco Bay Area")}</span>
-              </div>
-            </div>
+          <p class="hero-statement">
+            <span class="hero-emphasis">Software Engineer</span> at
+            <span class="hero-brand-google">${ICONS.googleG}<strong>Google</strong></span>
+            in the ${escapeHtml(profile.location || "San Francisco Bay Area")}.
+          </p>
 
-            <div class="hero-spec-cell">
-              <div class="hero-spec-icon" aria-hidden="true">
-                ${ICONS.graduationCap}
-              </div>
-              <div class="hero-spec-text">
-                <span class="hero-spec-label">EDUCATION</span>
-                <span class="hero-spec-value">NYU Tandon</span>
-                <span class="hero-spec-sub">B.S. CS · Minor in Cybersecurity</span>
-              </div>
-            </div>
-          </div>
+          <p class="hero-edu">
+            <span class="hero-edu-dot" aria-hidden="true"></span>
+            <span class="hero-edu-school">NYU Tandon</span>
+            <span class="hero-edu-sep" aria-hidden="true">·</span>
+            <span>B.S. Computer Science, Minor in Cybersecurity</span>
+          </p>
 
           <div class="hero-cta-row">
             <a href="#experience" class="btn btn--primary" data-nav-section="experience">
@@ -331,14 +320,15 @@ function normalizeContactChannels(portfolioData) {
   const profile = portfolioData?.PROFILE || {};
   const raw = portfolioData?.CONTACT_INFO?.channels;
   if (Array.isArray(raw) && raw.length) {
-    return raw.map((ch) => ({
-      id: ch.id || "link",
-      label: ch.label || "Link",
-      handle: ch.handle || ch.value || ch.href,
-      url: ch.href || ch.value || "",
-      description: ch.description || "",
-      icon: ch.id === "github" ? "github" : ch.id === "linkedin" ? "linkedin" : "globe",
-    }));
+    return raw
+      .filter((ch) => ch.id !== "portfolio")
+      .map((ch) => ({
+        id: ch.id || "link",
+        label: ch.label || "Link",
+        handle: ch.handle || ch.value || ch.href,
+        url: ch.href || ch.value || "",
+        icon: ch.id === "github" ? "github" : ch.id === "linkedin" ? "linkedin" : "globe",
+      }));
   }
 
   return [
@@ -347,7 +337,6 @@ function normalizeContactChannels(portfolioData) {
       label: "GitHub",
       handle: "github.com/jw7914",
       url: profile.githubUrl || "https://github.com/jw7914",
-      description: "Source repositories, backend systems, and coursework.",
       icon: "github",
     },
     {
@@ -355,16 +344,7 @@ function normalizeContactChannels(portfolioData) {
       label: "LinkedIn",
       handle: "linkedin.com/in/jw7914",
       url: profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
-      description: "Engineering experience, background, and messages.",
       icon: "linkedin",
-    },
-    {
-      id: "portfolio",
-      label: "Web Portfolio",
-      handle: "jw7914.com",
-      url: profile.portfolioUrl || "https://jw7914.com",
-      description: "Primary web portfolio and showcase.",
-      icon: "globe",
     },
   ];
 }
@@ -476,7 +456,6 @@ export function renderContactSection(portfolioData) {
                     <span class="contact-card-text">
                       <span class="contact-card-label">${escapeHtml(ch.label)}</span>
                       <span class="contact-card-handle">${escapeHtml(ch.handle)}</span>
-                      ${ch.description ? `<span class="contact-card-desc">${escapeHtml(ch.description)}</span>` : ""}
                     </span>
                   </a>
 

@@ -336,7 +336,6 @@ export const CONTACT_INFO = {
       handle: "github.com/jw7914",
       value: "https://github.com/jw7914",
       href: "https://github.com/jw7914",
-      description: "Source repositories, backend systems, and security coursework.",
     },
     {
       id: "linkedin",
@@ -344,15 +343,6 @@ export const CONTACT_INFO = {
       handle: "linkedin.com/in/jw7914",
       value: "https://www.linkedin.com/in/jw7914/",
       href: "https://www.linkedin.com/in/jw7914/",
-      description: "Engineering experience, background, and direct messages.",
-    },
-    {
-      id: "portfolio",
-      label: "Web Portfolio",
-      handle: "jw7914.com",
-      value: "https://jw7914.com",
-      href: "https://jw7914.com",
-      description: "Primary web portfolio and interactive showcase.",
     },
   ],
 };
