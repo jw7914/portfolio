@@ -9,20 +9,22 @@ Personal portfolio for Jason Wu (Software Engineer at Google, San Francisco Bay 
 - **Scroll-Morphing Navigation**: Full-width header at the top of the page that transitions smoothly into a floating frosted-glass pill navbar on scroll, with active section scroll-spy.
 - **Sticky Experience Timeline**: Scroll-driven vertical progress indicator with sticky date markers across engineering roles.
 - **Interactive 3D Skills Orbit**: Full-bleed Three.js constellation displaying 19 Devicon badges across 4 color-coded orbital rings (Languages, Frameworks, Databases, Tools) around a wireframed monochrome `JW` emblem, with drag-to-orbit controls, raycast hover tooltips, and interactive category legend filtering.
-- **Contact Terminal (`#contact`)**: Pinned scroll-scrubbed 3D optical hologram Unix shell (`guest@jw7914.com`) with an authentic login MOTD (live SF time, client diagnostics, HTTP round-trip ping), trailing inline prompt, and virtual home filesystem (`ls [-la]`, `cat github.txt` / `linkedin.txt`, `open` / `xdg-open`, `./contact` interactive EmailJS composer, `./repos.sh` live GitHub repo fetcher, `pwd`, `whoami`, `uname`, `pbcopy`, and Tab filename completion).
+- **Contact Terminal (`#contact`)**: Pinned scroll-scrubbed 3D optical hologram Unix shell (`guest@jw7914.com`) with an authentic login MOTD (aligned client diagnostics, timezone offset, cached HTTP latency), trailing inline prompt, and virtual home filesystem (`ls [-la]`, `cat github.txt` / `linkedin.txt`, `open` / `xdg-open`, `./contact` interactive email composer backed by `/api/contact`, `./repos.sh` live GitHub repo fetcher, `pwd`, `whoami`, `uname`, `pbcopy`, and Tab filename completion).
 
 ## Tech Stack
 
 - **Build & Runtime**: [Vite 6](https://vite.dev/), Vanilla JavaScript (ES Modules)
 - **3D Graphics**: [Three.js](https://threejs.org/) (`WebGLRenderer`, `OrbitControls`, procedural `CanvasTexture` sprites)
 - **Styling & Icons**: Custom CSS (`Inter` & `JetBrains Mono`), [Devicon](https://devicon.dev/) SVGs, custom vector `JW` emblem
-- **Email Delivery**: [EmailJS](https://www.emailjs.com/) (`@emailjs/browser`)
+- **Email Delivery**: Vercel Serverless Function (`/api/contact.js`) via [Resend](https://resend.com/)
 - **Hosting**: [Vercel](https://vercel.com/)
 
 ## Project Structure
 
 ```text
 .
+├── api/
+│   └── contact.js               # Vercel serverless endpoint forwarding messages via Resend
 ├── index.html
 ├── vercel.json
 ├── vite.config.js
@@ -56,12 +58,14 @@ Other scripts:
 - `npm run build` — Build production bundle to `dist/`
 - `npm run preview` — Preview the production build locally
 
-### Environment Variables
+### Environment Variables (Vercel / Resend)
 
-Create a `.env` file (or configure in Vercel project settings) to enable the EmailJS contact form:
+Configure these environment variables in Vercel to enable the `/api/contact` serverless endpoint:
 
 ```env
-VITE_EMAILJS_SERVICE_ID=your_service_id
-VITE_EMAILJS_TEMPLATE_ID=your_template_id
-VITE_EMAILJS_PUBLIC=your_public_key
+RESEND_API_KEY=re_your_api_key
+# Optional: custom verified sender (defaults to "Jason Wu Portfolio <onboarding@resend.dev>")
+RESEND_FROM="Jason Wu Portfolio <hello@jw7914.com>"
+# Optional: destination inbox (defaults to jw7914+contact@nyu.edu)
+CONTACT_TO_EMAIL=jw7914+contact@nyu.edu
 ```

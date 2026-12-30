@@ -3,16 +3,11 @@
  * Features an authentic Unix MOTD (live env + live ping), virtual home directory
  * (/home/guest: contact, repos.sh, github.txt, linkedin.txt, README.md), real Unix
  * commands (ls, cat, open/xdg-open, ./contact, ./repos.sh, pwd, whoami, id, uname,
- * echo, copy/pbcopy + pipe support), inline EmailJS composer, history, and smart
- * command + filename Tab autocomplete.
+ * echo, copy/pbcopy + pipe support), inline contact composer via /api/contact,
+ * history, and smart command + filename Tab autocomplete.
  */
 
-import emailjs from "@emailjs/browser";
 import { escapeHtml } from "./sections.js";
-
-const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
-const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -841,40 +836,35 @@ export class TerminalWidget {
 
     const statusLine = this._appendLine("  transmitting ...", "muted");
 
-    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
-      if (!this._disposed && statusLine) {
-        statusLine.className = "term-line term-line--error";
-        statusLine.textContent =
-          "  ✗ Email delivery isn't configured locally — try 'open linkedin.txt' or 'open github.txt'.";
-      }
-      this._composer = null;
-      this._setNormalPrompt();
-      this.inputEl?.focus();
-      return;
-    }
-
     try {
-      await emailjs.send(
-        EMAILJS_SERVICE_ID,
-        EMAILJS_TEMPLATE_ID,
-        {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: comp.data.name,
           email: comp.data.email,
-          Message: comp.data.message,
-        },
-        EMAILJS_PUBLIC_KEY
-      );
+          message: comp.data.message,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send message. Please try again.");
+      }
       if (this._disposed) return;
       if (statusLine && statusLine.isConnected) {
         statusLine.className = "term-line term-line--accent";
         statusLine.textContent = "  ✓ Message sent! Thanks for reaching out.";
       }
       this.onCommandRun?.("./contact");
-    } catch {
+    } catch (err) {
       if (this._disposed) return;
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to send message. Please try again.";
       if (statusLine && statusLine.isConnected) {
         statusLine.className = "term-line term-line--error";
-        statusLine.textContent = "  ✗ Failed to send message. Please try again.";
+        statusLine.textContent = `  ✗ ${errMsg}`;
       }
     } finally {
       if (!this._disposed) {
