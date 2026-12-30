@@ -160,6 +160,8 @@ export class TerminalWidget {
     this.historyIndex = -1;
     this.draftInput = "";
     this._awake = false;
+    this._userInteracted = false;
+    this._bootLines = [];
     this._disposed = false;
     this._wakeTimers = [];
     this._ghCache = null;
@@ -261,93 +263,123 @@ export class TerminalWidget {
     return this._ghPromise;
   }
 
-  _renderLiveStatusLines() {
+  renderDefaultView() {
+    if (!this.outputEl) return;
+    this.outputEl.innerHTML = "";
+    this._bootLines = [];
+
+    const envCmd = this._appendCommandEcho("env");
+    const gpu = probeWebGLInfo();
     const now = new Date();
     const sfClock = formatClock(now, "America/Los_Angeles");
     const offsetText = describeOffsetFromSF(now);
-    const handle = this.portfolioData?.PROFILE?.handle || "jw7914";
-    const ghUrl = this.portfolioData?.PROFILE?.githubUrl || "https://github.com/jw7914";
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
 
-    this._appendLine(`SF Bay Area (PT)  ·  ${sfClock}  (${offsetText})`, "system");
-
-    const ghLine = this._appendLine(
-      `GitHub (@${handle})  ·  fetching latest public activity...`,
-      "muted"
+    const envViewport = this._appendLine(
+      `  viewport   ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR`,
+      "default"
+    );
+    const envGraphics = this._appendLine(
+      `  graphics   ${gpu.version} · ${gpu.renderer}`,
+      "default"
+    );
+    const envTime = this._appendLine(
+      `  sf time    ${sfClock}  (${offsetText} · ${tz})`,
+      "system"
     );
 
-    this._appendHtmlLine(
-      `try: ${["repos", "time", "ping", "env", "contact", "help"]
+    const pingCmd = this._appendCommandEcho("ping");
+    const origin = window.location.origin;
+    const pingLine = this._appendLine(`  probing ${origin} ...`, "muted");
+
+    const hintLine = this._appendHtmlLine(
+      `try: ${["repos", "time", "ping", "env", "contact", "help", "clear"]
         .map(
           (c) =>
             `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`
         )
-        .join("  ")}`,
+        .join(" · ")}`,
       "muted"
     );
 
-    this._fetchGitHubData().then((data) => {
-      if (this._disposed || !ghLine || !ghLine.isConnected) return;
-      if (data.ok) {
-        const latest = data.repos[0];
-        const latestPart = latest
-          ? ` · latest: ${latest.name} (${formatRelativeTime(latest.pushed_at || latest.updated_at)})`
-          : "";
-        ghLine.className = "term-line term-line--accent";
-        ghLine.textContent = `GitHub (@${handle})  ·  ${data.publicRepos} public repos${latestPart}`;
+    this._bootCmdLine = envCmd;
+    this._bootLines = [envViewport, envGraphics, envTime, pingCmd, pingLine, hintLine];
+
+    // Live non-blocking HTTP HEAD ping updating pingLine in place
+    const probeUrl = `${origin}/logo.svg`;
+    (async () => {
+      const samples = [];
+      for (let i = 1; i <= 3; i += 1) {
+        const t0 = performance.now();
+        try {
+          const res = await fetch(`${probeUrl}?t=${Date.now()}-${i}`, {
+            method: "HEAD",
+            cache: "no-store",
+          });
+          if (res.ok || res.status < 500) {
+            samples.push(Math.max(0.1, performance.now() - t0));
+          }
+        } catch {
+          // Ignore individual probe failure
+        }
+      }
+      if (this._disposed || !pingLine || !pingLine.isConnected) return;
+      if (samples.length) {
+        const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+        const min = Math.min(...samples);
+        const max = Math.max(...samples);
+        pingLine.className = "term-line term-line--accent";
+        pingLine.textContent = `  ${origin}  ·  ${samples.length}/3 replies  ·  rtt min/avg/max ${min.toFixed(1)} / ${avg.toFixed(1)} / ${max.toFixed(1)} ms`;
       } else {
-        ghLine.className = "term-line term-line--muted";
-        ghLine.innerHTML = `GitHub (@${escapeHtml(handle)})  ·  live API unavailable — <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`;
+        pingLine.className = "term-line term-line--muted";
+        pingLine.textContent = `  ${origin}  ·  live ping unavailable`;
       }
       this._scrollToBottom();
-    });
+    })();
   }
 
-  wakeUp({ instant = false } = {}) {
+  wakeUp() {
     if (this._awake) return;
     this._awake = true;
-
     this.rootEl?.classList.add("is-awake");
+    this.renderDefaultView();
+  }
 
-    if (this.outputEl) {
-      this.outputEl.innerHTML = "";
-    }
-
-    const cmdText = "status --live";
-
-    if (instant) {
-      this._appendCommandEcho(cmdText);
-      this._renderLiveStatusLines();
+  setScrollProgress(m) {
+    if (!this.rootEl) return;
+    if (this._userInteracted) {
+      this.rootEl.classList.add("is-awake");
+      if (this._bootCmdLine) this._bootCmdLine.style.opacity = "1";
+      this._bootLines.forEach((el) => {
+        if (el) el.style.opacity = "1";
+      });
       return;
     }
 
-    const cmdDiv = document.createElement("div");
-    cmdDiv.className = "term-line term-line--cmd";
-    cmdDiv.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">jw7914@sf</span> <span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">%</span></span><span data-typing-cmd></span>`;
-    this.outputEl.appendChild(cmdDiv);
-    const typingEl = cmdDiv.querySelector("[data-typing-cmd]");
+    this.rootEl.classList.toggle("is-awake", m >= 0.42);
+    if (!this._awake) return;
 
-    for (let i = 1; i <= cmdText.length; i += 1) {
-      const t = setTimeout(() => {
-        if (typingEl) typingEl.textContent = cmdText.slice(0, i);
-      }, i * 24);
-      this._wakeTimers.push(t);
+    const reveal = (threshold) => Math.min(1, Math.max(0, (m - threshold) / 0.14));
+    if (this._bootCmdLine) {
+      this._bootCmdLine.style.opacity = reveal(0.36).toFixed(3);
     }
-
-    this._wakeTimers.push(
-      setTimeout(() => {
-        if (!this._disposed) this._renderLiveStatusLines();
-      }, cmdText.length * 24 + 80)
-    );
+    const thresholds = [0.40, 0.44, 0.48, 0.54, 0.58, 0.66];
+    this._bootLines.forEach((el, idx) => {
+      if (el) el.style.opacity = reveal(thresholds[idx] ?? 0.66).toFixed(3);
+    });
   }
 
   focus() {
+    this._userInteracted = true;
     this.inputEl?.focus();
   }
 
   _handleContainerClick(e) {
+    this._userInteracted = true;
     if (!this._awake) {
       this.wakeUp({ instant: true });
     }
+    this.setScrollProgress(1);
     const quickBtn = e.target.closest("[data-cli-run]");
     if (quickBtn) {
       this.runCommand(quickBtn.dataset.cliRun);
@@ -455,9 +487,11 @@ export class TerminalWidget {
   }
 
   runCommand(rawInput) {
+    this._userInteracted = true;
     if (!this._awake) {
       this.wakeUp({ instant: true });
     }
+    this.setScrollProgress(1);
     const trimmed = String(rawInput || "").trim();
     this._appendCommandEcho(trimmed);
     if (!trimmed) return;
@@ -478,7 +512,7 @@ export class TerminalWidget {
         this._cmdHelp();
         break;
       case "status":
-        this._renderLiveStatusLines();
+        this.renderDefaultView();
         break;
       case "repos":
       case "github":
@@ -509,7 +543,7 @@ export class TerminalWidget {
         break;
       case "clear":
       case "cls":
-        this.outputEl.innerHTML = "";
+        this.renderDefaultView();
         break;
       default:
         this._appendLine(
@@ -531,7 +565,7 @@ export class TerminalWidget {
       ["open github", "open <github|linkedin>", "Open profile in a new tab"],
       ["contact", "contact", "Jump to Get in Touch & focus message form"],
       ["focus languages", "focus <all|languages|frameworks|databases|tools>", "Filter 3D skills orbit"],
-      ["clear", "clear", "Clear terminal output"],
+      ["clear", "clear", "Reset terminal to live env + ping view"],
     ];
     rows.forEach(([runCmd, label, desc]) => {
       const padded = label.padEnd(48);

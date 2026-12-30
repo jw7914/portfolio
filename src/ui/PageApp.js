@@ -80,7 +80,7 @@ export class PageApp {
     this._tiltRaf = 0;
     this._navSectionEls = [];
     this._terminalAwoke = false;
-    this._terminalScroll = { rotX: 44, scale: 0.76, transY: 96, opacity: 0.14, wake: 0 };
+    this._terminalScroll = { rotX: 54, scale: 0.66, transY: 96, opacity: 0.14, wake: 0 };
     this._terminalTilt = { curX: 0, curY: 0, targetX: 0, targetY: 0 };
     this._prefersReducedMotion = Boolean(
       typeof window !== "undefined" &&
@@ -131,6 +131,7 @@ export class PageApp {
     this.contactSubmitLabel = this.rootEl.querySelector("[data-contact-submit-label]");
     this.contactSubmitIcon = this.rootEl.querySelector("[data-contact-submit-icon]");
     this.contactStatusEl = this.rootEl.querySelector("[data-contact-status]");
+    this.terminalSectionEl = this.rootEl.querySelector("[data-terminal-section]");
     this.terminalStageEl = this.rootEl.querySelector("[data-terminal-stage]");
     this.terminal3dEl = this.rootEl.querySelector("[data-terminal-3d]");
     this.terminalProjectorEl = this.rootEl.querySelector("[data-terminal-projector]");
@@ -210,8 +211,9 @@ export class PageApp {
     const ny = ry * 2 - 1;
 
     const inputFocused = document.activeElement === this.terminal?.inputEl;
-    const maxY = inputFocused ? 2.5 : 7.0;
-    const maxX = inputFocused ? 2.0 : 5.5;
+    const parallaxScale = 0.25 + this._terminalScroll.wake * 0.75;
+    const maxY = (inputFocused ? 2.5 : 7.0) * parallaxScale;
+    const maxX = (inputFocused ? 2.0 : 5.5) * parallaxScale;
 
     this._terminalTilt.targetY = nx * maxY;
     this._terminalTilt.targetX = -ny * maxX;
@@ -415,48 +417,79 @@ export class PageApp {
   }
 
   _updateTerminal3D() {
-    if (!this.terminalStageEl || !this.terminal3dEl) return;
+    if (!this.terminalSectionEl || !this.terminalStageEl || !this.terminal3dEl) return;
 
-    if (this._prefersReducedMotion) {
+    const isMobile = window.innerWidth <= 768;
+    if (this._prefersReducedMotion || isMobile) {
       this._terminalScroll = { rotX: 0, scale: 1, transY: 0, opacity: 1, wake: 1 };
       this._applyTerminalTransform();
-      this.terminalStageEl.style.setProperty("--wake", "1");
-      this.terminal3dEl.style.setProperty("--wake", "1");
+      this.terminalSectionEl.style.setProperty("--wake", "1");
+      this.terminalSectionEl.style.setProperty("--beam", "1");
+      this.terminalSectionEl.style.setProperty("--scrub", "1");
+      this.terminalSectionEl.style.setProperty("--scan-y", "1");
+      this.terminalSectionEl.style.setProperty("--scan-vis", "0");
+      this.terminalSectionEl.style.setProperty("--depth-1", "0px");
+      this.terminalSectionEl.style.setProperty("--depth-2", "0px");
+      this.terminal3dEl.classList.add("is-awake");
       if (!this._terminalAwoke) {
         this._terminalAwoke = true;
-        this.terminal3dEl.classList.add("is-awake");
         this.terminal?.wakeUp({ instant: true });
       }
+      this.terminal?.setScrollProgress?.(1);
       return;
     }
 
-    const rect = this.terminalStageEl.getBoundingClientRect();
+    const rect = this.terminalSectionEl.getBoundingClientRect();
     const vh = window.innerHeight || 800;
+    const totalScroll = Math.max(1, this.terminalSectionEl.offsetHeight - vh);
 
-    // p = 0 when entering bottom (rect.top = 0.95*vh), p = 1 when settled cleanly (rect.top = 0.22*vh)
-    const startY = vh * 0.95;
-    const endY = vh * 0.22;
-    const p = clamp((startY - rect.top) / Math.max(1, startY - endY), 0, 1);
-    const e = 1 - Math.pow(1 - p, 2.2);
+    // Pre-warm emitter softly as section enters bottom of viewport before pinning at rect.top = 0
+    const preWarm = clamp((vh * 0.45 - rect.top) / Math.max(1, vh * 0.45), 0, 1);
+
+    // True sticky runway progress p: 0.00 -> 1.00 while pinned in viewport
+    const p = clamp(-rect.top / totalScroll, 0, 1);
+
+    // Phase 1 (0.00 -> 0.28): Beam ignition from projector lens
+    const beam = clamp(Math.max(preWarm * 0.36, p / 0.28), 0, 1);
+
+    // Phase 2 (0.14 -> 0.72): 3D unfold, laser scan materialization & solidification
+    const mRaw = clamp((p - 0.14) / 0.58, 0, 1);
+    const m = 1 - Math.pow(1 - mRaw, 2.15);
+
+    // Bell-curve visibility for the upward optical scan bar while 0.04 < mRaw < 0.96
+    const scanVis =
+      mRaw <= 0.04 || mRaw >= 0.96
+        ? 0
+        : Math.sin(((mRaw - 0.04) / 0.92) * Math.PI);
 
     this._terminalScroll = {
-      rotX: (1 - e) * 44,
-      scale: 0.76 + e * 0.24,
-      transY: (1 - e) * 96,
-      opacity: 0.14 + e * 0.86,
-      wake: e,
+      rotX: (1 - m) * 54,
+      scale: 0.66 + m * 0.34,
+      transY: (1 - m) * 96,
+      opacity: clamp(preWarm * 0.14, 0, 0.14) + m * 0.86,
+      wake: m,
     };
 
-    const wakeStr = e.toFixed(3);
-    this._applyTerminalTransform();
-    this.terminalStageEl.style.setProperty("--wake", wakeStr);
-    this.terminal3dEl.style.setProperty("--wake", wakeStr);
+    const mStr = m.toFixed(3);
+    const depth1 = (-(1 - m) * 26).toFixed(1);
+    const depth2 = (-(1 - m) * 52).toFixed(1);
 
-    if (p >= 0.55 && !this._terminalAwoke) {
+    this._applyTerminalTransform();
+    this.terminalSectionEl.style.setProperty("--wake", mStr);
+    this.terminalSectionEl.style.setProperty("--beam", beam.toFixed(3));
+    this.terminalSectionEl.style.setProperty("--scrub", p.toFixed(3));
+    this.terminalSectionEl.style.setProperty("--scan-y", mRaw.toFixed(3));
+    this.terminalSectionEl.style.setProperty("--scan-vis", scanVis.toFixed(3));
+    this.terminalSectionEl.style.setProperty("--depth-1", `${depth1}px`);
+    this.terminalSectionEl.style.setProperty("--depth-2", `${depth2}px`);
+
+    const isAwakeNow = m >= 0.42;
+    this.terminal3dEl.classList.toggle("is-awake", isAwakeNow);
+    if (isAwakeNow && !this._terminalAwoke) {
       this._terminalAwoke = true;
-      this.terminal3dEl.classList.add("is-awake");
-      this.terminal?.wakeUp({ instant: false });
+      this.terminal?.wakeUp({ instant: true });
     }
+    this.terminal?.setScrollProgress?.(m);
   }
 
   _updateTimelineProgress() {
@@ -625,6 +658,24 @@ export class PageApp {
     if (!target) return;
 
     this._setActiveNav(cleanId);
+
+    // When jumping directly to the sticky #terminal runway on desktop, land at the materialized state (p ≈ 0.80)
+    if (
+      cleanId === "terminal" &&
+      window.innerWidth > 768 &&
+      !this._prefersReducedMotion
+    ) {
+      const sectionTop = window.scrollY + target.getBoundingClientRect().top;
+      const totalScroll = Math.max(0, target.offsetHeight - window.innerHeight);
+      if (totalScroll > 40) {
+        window.scrollTo({
+          top: Math.round(sectionTop + totalScroll * 0.8),
+          behavior: "smooth",
+        });
+        return;
+      }
+    }
+
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
