@@ -199,7 +199,7 @@ export class TerminalWidget {
           <span class="cli-dots" aria-hidden="true">
             <span></span><span></span><span></span>
           </span>
-          <span class="cli-terminal-title">guest@jw7914.com — zsh</span>
+          <span class="cli-terminal-title">guest@jw7914.com</span>
           <span class="cli-header-spacer" aria-hidden="true"></span>
         </div>
 
@@ -289,7 +289,6 @@ export class TerminalWidget {
     const gpu = probeWebGLInfo();
     const sfClock = formatClock(now, "America/Los_Angeles");
     const offsetText = describeOffsetFromSF(now);
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
     const origin = window.location.origin;
 
     const loginLine = this._appendLine(
@@ -303,7 +302,7 @@ export class TerminalWidget {
     );
 
     const clientLine = this._appendLine(
-      `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer}) · ${tz}`,
+      `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer})`,
       "default"
     );
 
