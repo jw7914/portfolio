@@ -36,7 +36,6 @@ const ICONS = {
   globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
   external: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>`,
   copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
-  arrowRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
   reset: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
   briefcase: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
@@ -59,49 +58,51 @@ export function renderNavbar(portfolioData) {
   const logoPath = profile.logoPath || "/logo.svg";
 
   return `
-    <header class="site-nav" role="banner">
-      <div class="site-container site-nav-inner">
-        <a href="#about" class="nav-brand" data-nav-section="about">
-          <span class="nav-logo-wrap">
-            <img class="nav-logo-img" src="${escapeHtml(logoPath)}" alt="${escapeHtml(profile.name || "Jason Wu")} Logo" />
-            <span class="nav-logo-fallback" aria-hidden="true">JW</span>
-          </span>
-          <span class="nav-brand-name">${escapeHtml(profile.name || "Jason Wu")}</span>
-        </a>
+    <header class="site-nav" role="banner" data-site-nav>
+      <div class="site-nav-shell">
+        <div class="site-container site-nav-inner">
+          <a href="#about" class="nav-brand" data-nav-section="about">
+            <span class="nav-logo-wrap">
+              <img class="nav-logo-img" src="${escapeHtml(logoPath)}" alt="${escapeHtml(profile.name || "Jason Wu")} Logo" />
+              <span class="nav-logo-fallback" aria-hidden="true">JW</span>
+            </span>
+            <span class="nav-brand-name">${escapeHtml(profile.name || "Jason Wu")}</span>
+          </a>
 
-        <nav class="nav-links" aria-label="Primary navigation">
-          ${NAV_SECTIONS.map(
-            (s, i) => `
+          <nav class="nav-links" aria-label="Primary navigation">
+            ${NAV_SECTIONS.map(
+              (s, i) => `
+              <a
+                href="#${escapeHtml(s.id)}"
+                class="nav-link ${i === 0 ? "is-active" : ""}"
+                data-nav-section="${escapeHtml(s.id)}"
+              >${escapeHtml(s.label)}</a>
+            `
+            ).join("")}
+          </nav>
+
+          <div class="nav-actions">
             <a
-              href="#${escapeHtml(s.id)}"
-              class="nav-link ${i === 0 ? "is-active" : ""}"
-              data-nav-section="${escapeHtml(s.id)}"
-            >${escapeHtml(s.label)}</a>
-          `
-          ).join("")}
-        </nav>
-
-        <div class="nav-actions">
-          <a
-            class="nav-icon-link"
-            href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub"
-            title="GitHub"
-          >
-            ${ICONS.github}
-          </a>
-          <a
-            class="nav-icon-link"
-            href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="LinkedIn"
-            title="LinkedIn"
-          >
-            ${ICONS.linkedin}
-          </a>
+              class="nav-icon-link"
+              href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub"
+              title="GitHub"
+            >
+              ${ICONS.github}
+            </a>
+            <a
+              class="nav-icon-link"
+              href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn"
+              title="LinkedIn"
+            >
+              ${ICONS.linkedin}
+            </a>
+          </div>
         </div>
       </div>
     </header>
@@ -129,19 +130,6 @@ export function renderHeroSection(portfolioData) {
             <span class="hero-edu-sep" aria-hidden="true">·</span>
             <span>B.S. Computer Science, Minor in Cybersecurity</span>
           </p>
-
-          <div class="hero-cta-row">
-            <a href="#experience" class="btn btn--primary" data-nav-section="experience">
-              <span>Experience</span>
-              ${ICONS.arrowRight}
-            </a>
-            <a href="#skills" class="btn" data-nav-section="skills">
-              <span>Skills</span>
-            </a>
-            <a href="#contact" class="btn" data-nav-section="contact">
-              <span>Contact</span>
-            </a>
-          </div>
         </div>
       </div>
     </section>

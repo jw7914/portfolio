@@ -94,6 +94,7 @@ export class PageApp {
     this._bindEvents();
     this._setupScrollSpy();
     this._setupTimelineScroll();
+    this._updateNavScroll();
     this._updateTerminal3D();
   }
 
@@ -128,6 +129,7 @@ export class PageApp {
     this.terminal3dEl = this.rootEl.querySelector("[data-terminal-3d]");
     this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
     this.toastEl = this.rootEl.querySelector("[data-page-toast]");
+    this.siteNavEl = this.rootEl.querySelector("[data-site-nav]");
     this.navLinks = Array.from(this.rootEl.querySelectorAll(".nav-link[data-nav-section]"));
 
     this.timelineSectionEl = this.rootEl.querySelector("[data-timeline-section]");
@@ -298,10 +300,17 @@ export class PageApp {
     if (this._scrollRaf) return;
     this._scrollRaf = requestAnimationFrame(() => {
       this._scrollRaf = 0;
+      this._updateNavScroll();
       this._updateTimelineProgress();
       this._updateTerminal3D();
       this._updateScrollSpy();
     });
+  }
+
+  _updateNavScroll() {
+    if (!this.siteNavEl) return;
+    const scrolled = (window.scrollY || window.pageYOffset || 0) > 36;
+    this.siteNavEl.classList.toggle("is-scrolled", scrolled);
   }
 
   _updateTerminal3D() {

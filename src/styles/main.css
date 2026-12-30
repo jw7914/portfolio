@@ -94,7 +94,7 @@ img {
 }
 
 /* ==========================================================================
-   Sticky Top Navbar
+   Sticky Top Navbar -> Scroll-Morphing Floating Frosted Pill
    ========================================================================== */
 
 .site-nav {
@@ -102,10 +102,48 @@ img {
   top: 0;
   z-index: 50;
   height: var(--nav-height);
+  pointer-events: none;
+}
+
+.site-nav-shell {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 100%;
+  height: var(--nav-height);
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 0px;
   background: var(--bg-nav);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
+  border-bottom-color: var(--border-hairline);
+  transform: translateY(0);
+  box-shadow: none;
+  transition:
+    max-width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms ease,
+    background-color 280ms ease,
+    border-color 280ms ease,
+    box-shadow 280ms ease,
+    padding 320ms ease;
+}
+
+.site-nav.is-scrolled .site-nav-shell {
+  max-width: 780px;
+  height: 54px;
+  padding: 0 18px;
+  transform: translateY(10px);
+  border-radius: 9999px;
+  background: rgba(17, 17, 22, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .site-nav-inner {
@@ -114,6 +152,12 @@ img {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  transition: padding 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-nav.is-scrolled .site-nav-inner {
+  padding: 0;
+  gap: 12px;
 }
 
 .nav-brand {
@@ -344,7 +388,7 @@ img {
    ========================================================================== */
 
 .hero-section {
-  padding: 112px 0 100px;
+  padding: 120px 0 96px;
   background: radial-gradient(ellipse 60% 50% at 25% 20%, rgba(96, 165, 250, 0.06), transparent 70%);
 }
 
@@ -354,7 +398,7 @@ img {
 }
 
 .hero-editorial {
-  max-width: 680px;
+  max-width: 820px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -372,7 +416,7 @@ img {
 
 .hero-statement {
   margin: 0;
-  max-width: 600px;
+  max-width: 780px;
   font-size: clamp(19px, 2.2vw, 23px);
   line-height: 1.55;
   font-weight: 400;
@@ -432,14 +476,6 @@ img {
 
 .hero-edu-sep {
   color: var(--text-dim);
-}
-
-.hero-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
 }
 
 /* ==========================================================================
@@ -1517,6 +1553,12 @@ img {
 @media (max-width: 720px) {
   .site-container {
     padding: 0 18px;
+  }
+
+  .site-nav.is-scrolled .site-nav-shell {
+    max-width: calc(100% - 24px);
+    padding: 0 12px;
+    border-radius: 9999px;
   }
 
   .nav-links {
