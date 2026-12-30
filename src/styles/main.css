@@ -1258,6 +1258,42 @@ img {
   color: var(--text-muted);
 }
 
+.term-ls-entry {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.term-ls-entry:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.term-ls-exec {
+  color: #6ee7b7;
+  font-weight: 500;
+}
+
+.term-ls-file {
+  color: #fafafa;
+}
+
+.term-ls-dir {
+  color: #93c5fd;
+  font-weight: 500;
+}
+
+.term-ls-meta {
+  color: var(--text-muted);
+}
+
 .cli-terminal-header {
   display: grid;
   grid-template-columns: 52px 1fr 52px;

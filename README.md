@@ -9,7 +9,7 @@ Personal portfolio for Jason Wu (Software Engineer at Google, San Francisco Bay 
 - **Scroll-Morphing Navigation**: Full-width header at the top of the page that transitions smoothly into a floating frosted-glass pill navbar on scroll, with active section scroll-spy.
 - **Sticky Experience Timeline**: Scroll-driven vertical progress indicator with sticky date markers across engineering roles.
 - **Interactive 3D Skills Orbit**: Full-bleed Three.js constellation displaying 19 Devicon badges across 4 color-coded orbital rings (Languages, Frameworks, Databases, Tools) around a wireframed monochrome `JW` emblem, with drag-to-orbit controls, raycast hover tooltips, and interactive category legend filtering.
-- **Contact Terminal (`#contact`)**: Pinned scroll-scrubbed 3D optical hologram shell (`guest@jw7914.com`) with an authentic Unix MOTD login banner (live SF time, client diagnostics, HTTP round-trip ping), trailing inline prompt, interactive `send` email composer powered by EmailJS (`@emailjs/browser`), live GitHub repository listing (`repos`), social links (`links`), and quick actions (`open`, `copy`, `focus`, `clear`, `help`).
+- **Contact Terminal (`#contact`)**: Pinned scroll-scrubbed 3D optical hologram Unix shell (`guest@jw7914.com`) with an authentic login MOTD (live SF time, client diagnostics, HTTP round-trip ping), trailing inline prompt, and virtual home filesystem (`ls [-la]`, `cat github.txt` / `linkedin.txt`, `open` / `xdg-open`, `./contact` interactive EmailJS composer, `./repos.sh` live GitHub repo fetcher, `pwd`, `whoami`, `uname`, `pbcopy`, and Tab filename completion).
 
 ## Tech Stack
 
@@ -41,7 +41,7 @@ Personal portfolio for Jason Wu (Software Engineer at Google, San Francisco Bay 
     └── ui/
         ├── PageApp.js           # Page controller, scroll-spy, timeline beam, and 3D contact terminal scrub
         ├── sections.js          # Semantic section templates (Hero, Experience, Skills, Contact Terminal)
-        └── TerminalWidget.js    # Interactive Unix shell, EmailJS send composer, live MOTD, history, and autocomplete
+        └── TerminalWidget.js    # Virtual Unix filesystem shell (ls, cat, open, ./contact, ./repos.sh), MOTD, and autocomplete
 ```
 
 ## Local Development

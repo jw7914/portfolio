@@ -1,8 +1,10 @@
 /**
- * Interactive Contact Shell (guest@jw7914.com) inside #contact.
- * Features authentic Unix MOTD (live env + live ping), interactive inline
- * `send` email composer powered by @emailjs/browser, live GitHub repos,
- * timezone sync, clipboard & profile actions, history, and Tab autocomplete.
+ * Interactive Virtual Unix Filesystem Shell (guest@jw7914.com) inside #contact.
+ * Features an authentic Unix MOTD (live env + live ping), virtual home directory
+ * (/home/guest: contact, repos.sh, github.txt, linkedin.txt, README.md), real Unix
+ * commands (ls, cat, open/xdg-open, ./contact, ./repos.sh, pwd, whoami, id, uname,
+ * echo, copy/pbcopy + pipe support), inline EmailJS composer, history, and smart
+ * command + filename Tab autocomplete.
  */
 
 import emailjs from "@emailjs/browser";
@@ -15,23 +17,24 @@ const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const COMMAND_LIST = [
-  "send",
-  "links",
-  "socials",
-  "help",
-  "repos",
-  "github",
+  "ls",
+  "cat",
   "open",
+  "xdg-open",
+  "./contact",
+  "./repos.sh",
   "copy",
-  "focus",
-  "clear",
+  "pwd",
+  "whoami",
+  "id",
+  "uname",
+  "echo",
   "time",
   "ping",
   "env",
-  "sysinfo",
-  "contact",
-  "mail",
-  "message",
+  "focus",
+  "help",
+  "clear",
 ];
 
 async function copyText(text) {
@@ -202,6 +205,124 @@ export class TerminalWidget {
     this._printStandby();
   }
 
+  _getFiles() {
+    const p = this.portfolioData.PROFILE || {};
+    const handle = p.handle || "jw7914";
+    const ghUrl = p.githubUrl || "https://github.com/jw7914";
+    const liUrl = p.linkedinUrl || "https://www.linkedin.com/in/jw7914/";
+    const readmeText =
+      "jw7914.com — run ./contact to send a message, cat/open *.txt for links, or ./repos.sh for GitHub activity.";
+    const reposScript = [
+      "#!/usr/bin/env sh",
+      `# Fetch latest public GitHub repositories for @${handle}`,
+      `curl -s "https://api.github.com/users/${handle}/repos?sort=updated&per_page=5"`,
+    ].join("\n");
+    const profileText = [
+      'export PATH="$HOME/bin:/usr/local/bin:/usr/bin:/bin"',
+      'export PS1="guest@jw7914.com:~ $ "',
+    ].join("\n");
+
+    return [
+      {
+        name: "contact",
+        type: "exec",
+        perms: "-rwxr-xr-x",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: 16384,
+        mtime: "Jun  1 09:00",
+        binary: true,
+        runCmd: "./contact",
+      },
+      {
+        name: "repos.sh",
+        type: "exec",
+        perms: "-rwxr-xr-x",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: reposScript.length + 1,
+        mtime: "Jun  1 09:00",
+        text: reposScript,
+        runCmd: "./repos.sh",
+      },
+      {
+        name: "github.txt",
+        type: "file",
+        perms: "-rw-r--r--",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: ghUrl.length + 1,
+        mtime: "Jun  1 09:00",
+        url: ghUrl,
+        text: ghUrl,
+        runCmd: "cat github.txt",
+      },
+      {
+        name: "linkedin.txt",
+        type: "file",
+        perms: "-rw-r--r--",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: liUrl.length + 1,
+        mtime: "Jun  1 09:00",
+        url: liUrl,
+        text: liUrl,
+        runCmd: "cat linkedin.txt",
+      },
+      {
+        name: "README.md",
+        type: "file",
+        perms: "-rw-r--r--",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: readmeText.length + 1,
+        mtime: "Jun  1 09:00",
+        text: readmeText,
+        runCmd: "cat README.md",
+      },
+      {
+        name: ".profile",
+        type: "file",
+        hidden: true,
+        perms: "-rw-r--r--",
+        links: 1,
+        owner: "jasonwu",
+        group: "staff",
+        size: profileText.length + 1,
+        mtime: "Jun  1 09:00",
+        text: profileText,
+        runCmd: "cat .profile",
+      },
+    ];
+  }
+
+  _normalizePath(raw) {
+    let s = String(raw || "").trim();
+    if (s.startsWith("/home/guest/")) s = s.slice("/home/guest/".length);
+    else if (s.startsWith("~/")) s = s.slice(2);
+    else if (s.startsWith("./")) s = s.slice(2);
+    return s;
+  }
+
+  _resolveFile(raw, { allowShorthand = false } = {}) {
+    const name = this._normalizePath(raw);
+    const files = this._getFiles();
+    let match = files.find((f) => f.name === name);
+    if (!match && allowShorthand) {
+      const lower = name.toLowerCase();
+      if (lower === "github") match = files.find((f) => f.name === "github.txt");
+      else if (lower === "linkedin") match = files.find((f) => f.name === "linkedin.txt");
+      else if (lower === "readme") match = files.find((f) => f.name === "README.md");
+      else if (lower === "repos") match = files.find((f) => f.name === "repos.sh");
+    }
+    return match || null;
+  }
+
   _render() {
     this.mountEl.innerHTML = `
       <div class="cli-terminal" role="region" aria-label="Interactive Developer Shell">
@@ -226,7 +347,6 @@ export class TerminalWidget {
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="send"
               aria-label="Terminal command input"
             />
           </form>
@@ -332,7 +452,7 @@ export class TerminalWidget {
       `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
 
     const hintLine = this._appendHtmlLine(
-      `Type ${cmdWord("send")} to message Jason, ${cmdWord("links")} for socials, or ${cmdWord("help")}.`,
+      `Type ${cmdWord("help")} for commands.`,
       "muted"
     );
 
@@ -415,6 +535,10 @@ export class TerminalWidget {
     this.setScrollProgress(1);
     const quickBtn = e.target.closest("[data-cli-run]");
     if (quickBtn) {
+      if (this._composer) {
+        this._composer = null;
+        this._setNormalPrompt();
+      }
       this.runCommand(quickBtn.dataset.cliRun);
       this.inputEl?.focus();
       return;
@@ -438,6 +562,14 @@ export class TerminalWidget {
       e.preventDefault();
       this.inputEl.value = "";
       this._cancelComposer();
+      return;
+    }
+
+    if (e.ctrlKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      this._composer = null;
+      this._setNormalPrompt();
+      this.renderDefaultView();
       return;
     }
 
@@ -492,33 +624,36 @@ export class TerminalWidget {
   }
 
   _getAutocompleteCandidates(tokens, endsWithSpace) {
+    const visibleFiles = this._getFiles()
+      .filter((f) => !f.hidden)
+      .map((f) => f.name);
     const skillGroups = ["all", ...(this.portfolioData.SKILL_GROUPS || []).map((g) => g.id)];
 
     if (tokens.length === 0 || (tokens.length === 1 && !endsWithSpace)) {
-      return { prefix: tokens[0] || "", pool: COMMAND_LIST, base: "" };
+      return { prefix: tokens[0] || "", pool: COMMAND_LIST, base: "", isFile: false };
     }
 
     const cmd = tokens[0].toLowerCase();
-    const arg = endsWithSpace ? "" : tokens[1] || "";
-    const base = `${tokens[0]} `;
+    const arg = endsWithSpace ? "" : tokens[tokens.length - 1] || "";
+    const leadingTokens = endsWithSpace ? tokens : tokens.slice(0, -1);
+    const base = `${leadingTokens.join(" ")} `;
 
-    if (cmd === "copy") {
-      return { prefix: arg, pool: ["github", "linkedin", "url"], base };
-    }
-    if (cmd === "open") {
-      return { prefix: arg, pool: ["github", "linkedin"], base };
+    if (["cat", "ls", "open", "xdg-open", "copy", "pbcopy", "sh", "bash"].includes(cmd)) {
+      const dotSlash = arg.startsWith("./");
+      const pool = visibleFiles.map((name) => (dotSlash ? `./${name}` : name));
+      return { prefix: arg, pool, base, isFile: true };
     }
     if (cmd === "focus") {
-      return { prefix: arg, pool: skillGroups, base };
+      return { prefix: arg, pool: skillGroups, base, isFile: false };
     }
-    return { prefix: arg, pool: [], base };
+    return { prefix: arg, pool: [], base, isFile: false };
   }
 
   _autocomplete() {
     const raw = this.inputEl.value;
     const endsWithSpace = /\s$/.test(raw);
     const tokens = raw.trim().split(/\s+/).filter(Boolean);
-    const { prefix, pool, base } = this._getAutocompleteCandidates(tokens, endsWithSpace);
+    const { prefix, pool, base, isFile } = this._getAutocompleteCandidates(tokens, endsWithSpace);
 
     if (!pool.length) return;
 
@@ -526,7 +661,8 @@ export class TerminalWidget {
     const matches = pool.filter((item) => item.toLowerCase().startsWith(lowerPrefix));
 
     if (matches.length === 1) {
-      this.inputEl.value = `${base}${matches[0]}${base === "" ? " " : ""}`;
+      const addTrailingSpace = base === "" && !matches[0].startsWith("./");
+      this.inputEl.value = `${base}${matches[0]}${addTrailingSpace ? " " : ""}`;
     } else if (matches.length > 1) {
       let common = matches[0];
       for (let i = 1; i < matches.length; i += 1) {
@@ -537,7 +673,7 @@ export class TerminalWidget {
       if (common.length > prefix.length) {
         this.inputEl.value = `${base}${common}`;
       } else {
-        this._appendLine(matches.join("   "), "muted");
+        this._appendLine(matches.join("   "), isFile ? "default" : "muted");
       }
     }
   }
@@ -548,7 +684,7 @@ export class TerminalWidget {
     }
     if (this.inputEl) {
       this.inputEl.disabled = false;
-      this.inputEl.placeholder = "send";
+      this.inputEl.placeholder = "";
     }
   }
 
@@ -569,10 +705,7 @@ export class TerminalWidget {
       data: { name: "", email: "", message: "" },
       sending: false,
     };
-    this._appendLine(
-      "Starting message to Jason Wu (type 'cancel' or press Esc to abort)",
-      "muted"
-    );
+    this._appendLine("Compose message to Jason Wu (Esc or Ctrl+C to cancel)", "muted");
     this._setComposerPrompt("  name:", "Your name");
   }
 
@@ -658,7 +791,7 @@ export class TerminalWidget {
       if (!this._disposed && statusLine) {
         statusLine.className = "term-line term-line--error";
         statusLine.textContent =
-          "  ✗ Email delivery isn't configured locally — try 'open linkedin' or 'open github'.";
+          "  ✗ Email delivery isn't configured locally — try 'open linkedin.txt' or 'open github.txt'.";
       }
       this._composer = null;
       this._setNormalPrompt();
@@ -682,7 +815,7 @@ export class TerminalWidget {
         statusLine.className = "term-line term-line--accent";
         statusLine.textContent = "  ✓ Message sent! Thanks for reaching out.";
       }
-      this.onCommandRun?.("send");
+      this.onCommandRun?.("./contact");
     } catch {
       if (this._disposed) return;
       if (statusLine && statusLine.isConnected) {
@@ -697,6 +830,42 @@ export class TerminalWidget {
         this._scrollToBottom();
       }
     }
+  }
+
+  _evalPipeSource(leftCmd) {
+    const parts = leftCmd.trim().split(/\s+/);
+    const cmd = (parts[0] || "").toLowerCase();
+    const args = parts.slice(1);
+
+    if (cmd === "cat") {
+      if (!args.length) return { error: "usage: cat <file>" };
+      const out = [];
+      for (const arg of args) {
+        const file = this._resolveFile(arg);
+        if (!file) return { error: `cat: ${arg}: No such file or directory` };
+        if (file.binary) return { error: `cat: ${file.name}: binary executable (run ./contact)` };
+        out.push(file.text || "");
+      }
+      return { text: out.join("\n") };
+    }
+    if (cmd === "echo") {
+      const text = args.join(" ").replace(/^(['"])(.*)\1$/, "$2");
+      return { text };
+    }
+    if (cmd === "pwd") {
+      return { text: "/home/guest" };
+    }
+    if (cmd === "whoami") {
+      return { text: "guest" };
+    }
+    if (cmd === "uname") {
+      return {
+        text: args.includes("-a")
+          ? "Linux jw7914.com 6.8.0-generic #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux"
+          : "Linux",
+      };
+    }
+    return { error: `sh: command not found: ${cmd}` };
   }
 
   runCommand(rawInput) {
@@ -714,17 +883,90 @@ export class TerminalWidget {
       if (this.history.length > 50) this.history.shift();
     }
 
+    // Handle Unix pipe to clipboard (e.g., `cat linkedin.txt | pbcopy`)
+    if (trimmed.includes("|")) {
+      const segments = trimmed.split("|").map((s) => s.trim());
+      if (segments.length === 2 && segments[0] && segments[1]) {
+        const sink = segments[1].split(/\s+/)[0].toLowerCase();
+        if (["pbcopy", "copy", "xclip", "xsel"].includes(sink)) {
+          this.onCommandRun?.("pipe-copy");
+          const result = this._evalPipeSource(segments[0]);
+          if (result.error) {
+            this._appendLine(result.error, "error");
+            return;
+          }
+          copyText(result.text).then((ok) => {
+            if (this._disposed) return;
+            this._appendLine(
+              ok ? `copied to clipboard: ${result.text}` : `copy failed — ${result.text}`,
+              ok ? "accent" : "error"
+            );
+          });
+          return;
+        }
+      }
+    }
+
     const parts = trimmed.split(/\s+/);
-    const cmd = parts[0].toLowerCase();
+    const rawCmd = parts[0];
+    const cmd = rawCmd.toLowerCase();
     const args = parts.slice(1);
     this.onCommandRun?.(cmd);
 
     switch (cmd) {
-      case "send":
+      case "ls":
+      case "ll":
+        this._cmdLs(cmd === "ll" ? ["-la", ...args] : args);
+        break;
+      case "cat":
+        this._cmdCat(args);
+        break;
+      case "open":
+      case "xdg-open":
+        this._cmdOpen(cmd, args);
+        break;
+      case "./contact":
+      case "/home/guest/contact":
+      case "~/contact":
+      case "./contact.sh":
       case "contact":
+      case "send":
       case "mail":
       case "message":
         this._startComposer();
+        break;
+      case "./repos.sh":
+      case "/home/guest/repos.sh":
+      case "~/repos.sh":
+      case "repos.sh":
+      case "repos":
+        this._cmdRepos();
+        break;
+      case "sh":
+      case "bash":
+        this._cmdShellExec(cmd, args);
+        break;
+      case "pwd":
+        this._appendLine("/home/guest", "default");
+        break;
+      case "whoami":
+        this._appendLine("guest", "default");
+        break;
+      case "id":
+        this._appendLine("uid=1000(guest) gid=1000(guest) groups=1000(guest)", "default");
+        break;
+      case "uname":
+        this._cmdUname(args);
+        break;
+      case "echo":
+        this._cmdEcho(trimmed.slice(rawCmd.length).trim());
+        break;
+      case "cd":
+        this._cmdCd(args);
+        break;
+      case "copy":
+      case "pbcopy":
+        this._cmdCopy(args);
         break;
       case "links":
       case "socials":
@@ -734,14 +976,8 @@ export class TerminalWidget {
       case "?":
         this._cmdHelp();
         break;
-      case "status":
-        this.renderDefaultView();
-        break;
-      case "repos":
-      case "github":
-        this._cmdRepos();
-        break;
       case "time":
+      case "date":
         this._cmdTime();
         break;
       case "ping":
@@ -751,57 +987,284 @@ export class TerminalWidget {
       case "sysinfo":
         this._cmdEnv();
         break;
-      case "copy":
-        this._cmdCopy(args);
-        break;
-      case "open":
-        this._cmdOpen(args);
-        break;
       case "focus":
         this._cmdFocus(args);
         break;
+      case "history":
+        this.history.forEach((entry, idx) => {
+          this._appendLine(`${String(idx + 1).padStart(4, " ")}  ${entry}`, "default");
+        });
+        break;
       case "clear":
       case "cls":
+      case "reset":
+      case "exit":
+      case "logout":
         this._composer = null;
         this._setNormalPrompt();
         this.renderDefaultView();
         break;
       default:
-        this._appendLine(
-          `command not found: ${cmd}. Type 'send' to message Jason or 'help' for commands.`,
-          "error"
-        );
+        this._appendLine(`sh: command not found: ${rawCmd}`, "error");
         break;
     }
+  }
+
+  _formatLsToken(entry) {
+    const cls =
+      entry.type === "exec"
+        ? "term-ls-exec"
+        : entry.type === "dir"
+          ? "term-ls-dir"
+          : "term-ls-file";
+    if (entry.runCmd) {
+      return `<button type="button" class="term-ls-entry ${cls}" data-cli-run="${escapeHtml(entry.runCmd)}">${escapeHtml(entry.name)}</button>`;
+    }
+    return `<span class="${cls}">${escapeHtml(entry.name)}</span>`;
+  }
+
+  _cmdLs(args) {
+    let showLong = false;
+    let showAll = false;
+    const targets = [];
+
+    for (const arg of args) {
+      if (arg.startsWith("-") && arg.length > 1) {
+        if (arg === "--all") {
+          showAll = true;
+          continue;
+        }
+        const flags = arg.slice(1);
+        for (const ch of flags) {
+          if (ch === "l") showLong = true;
+          else if (ch === "a") showAll = true;
+          else if (ch === "1") showLong = false;
+          else {
+            this._appendLine(`ls: invalid option -- '${ch}'`, "error");
+            return;
+          }
+        }
+      } else {
+        targets.push(arg);
+      }
+    }
+
+    const allFiles = this._getFiles();
+    const dirEntries = [
+      {
+        name: ".",
+        type: "dir",
+        perms: "drwxr-xr-x",
+        links: 2,
+        owner: "jasonwu",
+        group: "staff",
+        size: 4096,
+        mtime: "Jun  1 09:00",
+      },
+      {
+        name: "..",
+        type: "dir",
+        perms: "drwxr-xr-x",
+        links: 3,
+        owner: "root",
+        group: "root",
+        size: 4096,
+        mtime: "Jun  1 09:00",
+      },
+    ];
+
+    let entries = [];
+    let isDirListing = false;
+
+    if (
+      targets.length === 0 ||
+      (targets.length === 1 && [".", "~", "/home/guest", "./"].includes(targets[0]))
+    ) {
+      isDirListing = true;
+      entries = showAll
+        ? [...dirEntries, ...allFiles]
+        : allFiles.filter((f) => !f.hidden);
+    } else {
+      for (const target of targets) {
+        const match = this._resolveFile(target);
+        if (!match) {
+          this._appendLine(`ls: cannot access '${target}': No such file or directory`, "error");
+        } else {
+          entries.push(match);
+        }
+      }
+      if (!entries.length) return;
+    }
+
+    if (showLong) {
+      if (isDirListing) {
+        this._appendLine("total 24", "muted");
+      }
+      entries.forEach((entry) => {
+        const meta = `${entry.perms}  ${String(entry.links).padStart(2, " ")} ${entry.owner.padEnd(7)} ${entry.group.padEnd(5)} ${String(entry.size).padStart(5, " ")} ${entry.mtime}`;
+        this._appendHtmlLine(
+          `<span class="term-ls-meta">${escapeHtml(meta)}</span> ${this._formatLsToken(entry)}`
+        );
+      });
+      return;
+    }
+
+    this._appendHtmlLine(entries.map((entry) => this._formatLsToken(entry)).join("   "));
+  }
+
+  _cmdCat(args) {
+    if (!args.length) {
+      this._appendLine("usage: cat <file>", "error");
+      return;
+    }
+
+    args.forEach((arg) => {
+      const file = this._resolveFile(arg);
+      if (!file) {
+        this._appendLine(`cat: ${arg}: No such file or directory`, "error");
+        return;
+      }
+      if (file.binary) {
+        this._appendLine(`cat: ${file.name}: binary executable (run ./contact)`, "muted");
+        return;
+      }
+      if (file.url) {
+        this._appendHtmlLine(
+          `<a class="term-link" href="${escapeHtml(file.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(file.url)}</a>`
+        );
+        return;
+      }
+      String(file.text || "")
+        .split("\n")
+        .forEach((line) => this._appendLine(line, "default"));
+    });
+  }
+
+  _cmdOpen(cmd, args) {
+    if (!args.length) {
+      this._appendLine(`usage: ${cmd} <file>`, "error");
+      return;
+    }
+
+    const rawTarget = args[0];
+    const file = this._resolveFile(rawTarget, { allowShorthand: true });
+    if (!file) {
+      this._appendLine(`${cmd}: ${rawTarget}: No such file or directory`, "error");
+      return;
+    }
+
+    if (file.name === "contact") {
+      this._startComposer();
+      return;
+    }
+
+    if (file.name === "repos.sh") {
+      this._cmdRepos();
+      return;
+    }
+
+    if (file.url) {
+      window.open(file.url, "_blank", "noopener,noreferrer");
+      this._appendHtmlLine(
+        `opening <a class="term-link" href="${escapeHtml(file.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(file.url)}</a>`,
+        "accent"
+      );
+      return;
+    }
+
+    String(file.text || "")
+      .split("\n")
+      .forEach((line) => this._appendLine(line, "default"));
+  }
+
+  _cmdShellExec(shellName, args) {
+    if (!args.length) {
+      this._appendLine(`usage: ${shellName} <script>`, "error");
+      return;
+    }
+    const target = args[0];
+    const file = this._resolveFile(target);
+    if (!file) {
+      this._appendLine(`${shellName}: ${target}: No such file or directory`, "error");
+      return;
+    }
+    if (file.name === "repos.sh") {
+      this._cmdRepos();
+      return;
+    }
+    if (file.binary) {
+      this._appendLine(`${shellName}: ${file.name}: cannot execute binary file (run ./contact)`, "error");
+      return;
+    }
+    this._appendLine(`${shellName}: ${file.name}: not an executable shell script`, "error");
+  }
+
+  _cmdUname(args) {
+    if (args.includes("-a") || args.includes("--all")) {
+      this._appendLine(
+        "Linux jw7914.com 6.8.0-generic #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux",
+        "default"
+      );
+      return;
+    }
+    if (args.includes("-n")) {
+      this._appendLine("jw7914.com", "default");
+      return;
+    }
+    if (args.includes("-m")) {
+      this._appendLine("x86_64", "default");
+      return;
+    }
+    if (args.includes("-r")) {
+      this._appendLine("6.8.0-generic", "default");
+      return;
+    }
+    this._appendLine("Linux", "default");
+  }
+
+  _cmdEcho(text) {
+    const clean = text.replace(/^(['"])(.*)\1$/, "$2");
+    this._appendLine(clean, "default");
+  }
+
+  _cmdCd(args) {
+    const target = args[0] || "~";
+    if (["~", ".", "./", "/home/guest", "/home/guest/"].includes(target)) {
+      return;
+    }
+    this._appendLine(`cd: ${target}: No such file or directory`, "error");
   }
 
   _cmdLinks() {
     const p = this.portfolioData.PROFILE || {};
     const ghUrl = p.githubUrl || "https://github.com/jw7914";
     const liUrl = p.linkedinUrl || "https://www.linkedin.com/in/jw7914/";
-    this._appendLine("Profiles & links:", "system");
     this._appendHtmlLine(
-      `  GitHub    <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`
+      `  github.txt    <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`
     );
     this._appendHtmlLine(
-      `  LinkedIn  <a class="term-link" href="${escapeHtml(liUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(liUrl)}</a>`
+      `  linkedin.txt  <a class="term-link" href="${escapeHtml(liUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(liUrl)}</a>`
     );
-    this._appendLine("  tip: open github | copy linkedin", "muted");
   }
 
   _cmdHelp() {
     this._appendLine("Available commands:", "system");
     const rows = [
-      ["send", "send", "Compose and send an email to Jason"],
-      ["links", "links", "View GitHub & LinkedIn links"],
-      ["repos", "repos", "Recent GitHub repositories"],
-      ["open github", "open <github|linkedin>", "Open profile in new tab"],
-      ["copy github", "copy <github|linkedin>", "Copy profile URL"],
-      ["focus languages", "focus <category>", "Filter 3D skills orbit"],
-      ["clear", "clear", "Reset to login banner"],
+      ["ls", "ls [-la] [file]", "List directory contents"],
+      ["cat README.md", "cat <file>", "Print file contents"],
+      ["open github.txt", "open <file>", "Open link or file (alias: xdg-open)"],
+      ["./contact", "./contact", "Send a message to Jason"],
+      ["./repos.sh", "./repos.sh", "Fetch recent GitHub repositories"],
+      ["copy github.txt", "copy <file>", "Copy file contents or URL (or | pbcopy)"],
+      ["time", "time", "Compare local clock with San Francisco"],
+      ["ping", "ping", "Measure HTTP RTT to jw7914.com"],
+      ["env", "env", "Show client runtime telemetry"],
+      ["pwd", "pwd", "Print working directory"],
+      ["whoami", "whoami", "Print effective user"],
+      ["clear", "clear", "Reset terminal screen"],
     ];
     rows.forEach(([runCmd, label, desc]) => {
-      const padded = label.padEnd(28);
+      const padded = label.padEnd(22);
       const trailingSpaces = padded.slice(label.length);
       this._appendHtmlLine(
         `  <button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(runCmd)}">${escapeHtml(label)}</button>${escapeHtml(trailingSpaces)}<span class="term-help-desc">${escapeHtml(desc)}</span>`
@@ -819,6 +1282,7 @@ export class TerminalWidget {
 
     this._fetchGitHubData().then((data) => {
       if (this._disposed) return;
+
       if (!data.ok || !data.repos.length) {
         if (statusLine && statusLine.isConnected) {
           statusLine.className = "term-line term-line--muted";
@@ -920,63 +1384,54 @@ export class TerminalWidget {
   }
 
   _cmdCopy(args) {
-    const target = (args[0] || "").toLowerCase();
-    const p = this.portfolioData.PROFILE || {};
-    const map = {
-      github: { label: "GitHub URL", value: p.githubUrl || "https://github.com/jw7914" },
-      linkedin: {
-        label: "LinkedIn URL",
-        value: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
-      },
-      url: { label: "Page URL", value: window.location.href },
-    };
-
-    const entry = map[target];
-    if (!entry) {
-      this._appendLine("Usage: copy <github|linkedin|url>", "error");
+    const rawTarget = args[0] || "";
+    if (!rawTarget) {
+      this._appendLine("usage: copy <file|url>", "error");
       return;
     }
 
-    copyText(entry.value).then((ok) => {
+    if (rawTarget.toLowerCase() === "url") {
+      const val = window.location.href;
+      copyText(val).then((ok) => {
+        if (this._disposed) return;
+        this._appendLine(
+          ok ? `copied to clipboard: ${val}` : `copy failed — ${val}`,
+          ok ? "accent" : "error"
+        );
+      });
+      return;
+    }
+
+    const file = this._resolveFile(rawTarget, { allowShorthand: true });
+    if (!file) {
+      this._appendLine(`copy: ${rawTarget}: No such file or directory`, "error");
+      return;
+    }
+    if (file.binary) {
+      this._appendLine(`copy: ${file.name}: binary file`, "error");
+      return;
+    }
+
+    const value = file.url || file.text || "";
+    copyText(value).then((ok) => {
       if (this._disposed) return;
       this._appendLine(
-        ok ? `Copied ${entry.label}: ${entry.value}` : `Copy failed — ${entry.value}`,
+        ok ? `copied to clipboard: ${value}` : `copy failed — ${value}`,
         ok ? "accent" : "error"
       );
     });
-  }
-
-  _cmdOpen(args) {
-    const target = (args[0] || "").toLowerCase();
-    const p = this.portfolioData.PROFILE || {};
-    const map = {
-      github: p.githubUrl || "https://github.com/jw7914",
-      linkedin: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
-    };
-
-    const url = map[target];
-    if (!url) {
-      this._appendLine("Usage: open <github|linkedin>", "error");
-      return;
-    }
-
-    window.open(url, "_blank", "noopener,noreferrer");
-    this._appendHtmlLine(
-      `Opened → <a class="term-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`,
-      "accent"
-    );
   }
 
   _cmdFocus(args) {
     const group = (args[0] || "all").toLowerCase();
     const valid = new Set(["all", ...(this.portfolioData.SKILL_GROUPS || []).map((g) => g.id)]);
     if (!valid.has(group)) {
-      this._appendLine(`Usage: focus <${Array.from(valid).join("|")}>`, "error");
+      this._appendLine(`usage: focus <${Array.from(valid).join("|")}>`, "error");
       return;
     }
     this.onFilterSkills?.(group);
     this.onNavigateSection?.("skills");
-    this._appendLine(`Focused 3D skills orbit on '${group}' → #skills`, "accent");
+    this._appendLine(`focused 3D skills orbit on '${group}' → #skills`, "accent");
   }
 
   _appendCommandEcho(cmdText) {

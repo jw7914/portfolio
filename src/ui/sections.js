@@ -281,7 +281,7 @@ export function renderContactSection() {
           <div class="section-header terminal-header">
             <h2 id="contact-heading" class="section-title">Get in Touch</h2>
             <p class="section-subtitle">
-              Send a message or browse links through the shell — type 'send', 'links', or 'help'.
+              Connect through the shell below.
             </p>
           </div>
 
