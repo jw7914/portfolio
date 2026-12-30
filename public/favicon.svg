@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Jason Wu Favicon">
+  <defs>
+    <linearGradient id="fBg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#1C1C21" />
+      <stop offset="50%" stop-color="#111114" />
+      <stop offset="100%" stop-color="#09090B" />
+    </linearGradient>
+    <linearGradient id="fBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10" />
+    </linearGradient>
+    <linearGradient id="fAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed matte neutral zinc squircle -->
+  <rect x="2" y="2" width="60" height="60" rx="14.5" fill="url(#fBg)" stroke="url(#fBorder)" stroke-width="1.6" />
+
+  <!-- Scaled, bolded folded-ribbon JW ligature tuned for 16x16 & 32x32 legibility -->
+  <!-- Receding silver fold 1 -->
+  <polygon points="21.5,16.5 27.5,16.5 36.8,47.5 30.8,47.5" fill="#A1A1AA" />
+  <!-- Receding silver fold 2 -->
+  <polygon points="37.2,24.5 43.2,24.5 49.4,47.5 43.4,47.5" fill="#A1A1AA" />
+
+  <!-- Crisp pure white J + shared stem -->
+  <path
+    d="M 9.2 36.8 L 15.0 36.8 L 15.0 38.8 C 15.0 41.0 16.3 42.0 18.4 42.0 C 20.6 42.0 21.5 40.6 21.5 37.8 L 21.5 16.5 L 27.5 16.5 L 27.5 38.0 C 27.5 44.2 23.6 47.8 17.6 47.8 C 12.0 47.8 9.2 44.2 9.2 38.6 Z"
+    fill="#FAFAFA"
+  />
+  <!-- Crisp pure white W center ascending leg -->
+  <polygon points="30.8,47.5 36.8,47.5 43.2,24.5 37.2,24.5" fill="#FAFAFA" />
+  <!-- Crisp pure white W right ascending leg (lower section) -->
+  <polygon points="43.4,47.5 49.4,47.5 54.1,21.5 48.1,21.5" fill="#FAFAFA" />
+  <!-- Single restrained slate-blue slope-matched tip -->
+  <polygon points="48.0,22.0 54.0,22.0 55.0,16.5 49.0,16.5" fill="url(#fAccent)" />
+</svg>

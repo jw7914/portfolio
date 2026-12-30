@@ -1,43 +1,18 @@
 {
-  "name": "my-portfolio",
-  "homepage": "https://jw7914-portfolio.vercel.app",
+  "name": "cs-portfolio-3d",
+  "version": "1.0.0",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
+  "description": "Jason Wu — Interactive 3D Computer Science Portfolio built with Three.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@emailjs/browser": "^4.4.1",
-    "@react-three/fiber": "^9.3.0",
-    "@tabler/icons-react": "^3.34.1",
-    "@tailwindcss/vite": "^4.1.13",
-    "@tsparticles/engine": "^3.9.1",
-    "@tsparticles/react": "^3.0.0",
-    "@tsparticles/slim": "^3.9.1",
-    "@types/three": "^0.180.0",
-    "clsx": "^2.1.1",
-    "lucide-react": "^0.542.0",
-    "motion": "^12.23.12",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "simplex-noise": "^4.0.3",
-    "tailwind-merge": "^3.3.1",
-    "tailwindcss": "^4.1.13",
-    "three": "^0.180.0"
+    "three": "^0.174.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.33.0",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.7",
-    "@vitejs/plugin-react": "^5.0.0",
-    "eslint": "^9.33.0",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "eslint-plugin-react-refresh": "^0.4.20",
-    "globals": "^16.3.0",
-    "vite": "^7.1.2"
+    "vite": "^6.2.0"
   }
 }

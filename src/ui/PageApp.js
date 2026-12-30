@@ -1,0 +1,422 @@
+/**
+ * PageApp — Minimal Software Engineer Portfolio Controller
+ * - Pure 2D Hero + Focus Areas
+ * - Scroll-driven Sticky-Date Experience Timeline (faithful to timeline.jsx)
+ * - Pure 2D Filterable Projects Grid
+ * - Single 3D Mount (#skills-3d-canvas) for the Orbiting Skills Constellation
+ * - Contact Cards + Embedded Developer Shell
+ */
+
+import {
+  NAV_SECTIONS,
+  renderContactSection,
+  renderExperienceSection,
+  renderFooter,
+  renderHeroSection,
+  renderNavbar,
+  renderProjectCardsMarkup,
+  renderProjectsSection,
+  renderSkillsSection,
+} from "./sections.js";
+import { TerminalWidget } from "./TerminalWidget.js";
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below
+    }
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function clamp(val, min, max) {
+  return Math.min(max, Math.max(min, val));
+}
+
+export class PageApp {
+  constructor(
+    rootEl,
+    {
+      portfolioData,
+      onFilterSkills,
+      onResetSkillsCamera,
+    } = {}
+  ) {
+    this.rootEl = rootEl;
+    this.portfolioData = portfolioData || {};
+    this.onFilterSkills = onFilterSkills || null;
+    this.onResetSkillsCamera = onResetSkillsCamera || null;
+
+    this.state = {
+      activeSection: "about",
+      projectFilter: "all",
+      skillFilter: "all",
+    };
+
+    this._toastTimer = null;
+    this._timelineResizeObserver = null;
+    this._timelineHeight = 0;
+    this._scrollRaf = 0;
+    this._navSectionEls = [];
+
+    this._onClick = this._handleClick.bind(this);
+    this._onWindowScroll = this._scheduleTimelineUpdate.bind(this);
+    this._onWindowResize = this._handleTimelineResize.bind(this);
+
+    this._renderPage();
+    this._cacheNodes();
+    this._mountTerminal();
+    this._bindEvents();
+    this._setupScrollSpy();
+    this._setupTimelineScroll();
+  }
+
+  _renderPage() {
+    this.rootEl.innerHTML = `
+      ${renderNavbar(this.portfolioData)}
+      <main id="main-content">
+        ${renderHeroSection(this.portfolioData)}
+        ${renderExperienceSection(this.portfolioData)}
+        ${renderProjectsSection(this.portfolioData, this.state.projectFilter)}
+        ${renderSkillsSection(this.portfolioData, this.state.skillFilter)}
+        ${renderContactSection(this.portfolioData)}
+      </main>
+      ${renderFooter(this.portfolioData)}
+      <div class="page-toast" role="status" aria-live="polite" data-page-toast></div>
+    `;
+  }
+
+  _cacheNodes() {
+    this.skillsCanvasEl = this.rootEl.querySelector("#skills-3d-canvas");
+    this.skillsStageWrapEl = this.rootEl.querySelector("[data-skills-stage-wrap]");
+    this.skillsTooltipEl = this.rootEl.querySelector("[data-skills-tooltip]");
+    this.skillsTooltipDotEl = this.rootEl.querySelector("[data-skills-tooltip-dot]");
+    this.skillsTooltipNameEl = this.rootEl.querySelector("[data-skills-tooltip-name]");
+    this.skillsTooltipCatEl = this.rootEl.querySelector("[data-skills-tooltip-cat]");
+    this.projectsGridHostEl = this.rootEl.querySelector("[data-projects-grid-host]");
+    this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
+    this.toastEl = this.rootEl.querySelector("[data-page-toast]");
+    this.navLinks = Array.from(this.rootEl.querySelectorAll(".nav-link[data-nav-section]"));
+
+    this.timelineSectionEl = this.rootEl.querySelector("[data-timeline-section]");
+    this.timelineBodyEl = this.rootEl.querySelector("[data-timeline-body]");
+    this.timelineTrackEl = this.rootEl.querySelector("[data-timeline-track]");
+    this.timelineProgressEl = this.rootEl.querySelector("[data-timeline-progress]");
+    this.timelineEntries = Array.from(this.rootEl.querySelectorAll("[data-timeline-entry]"));
+
+    const logoImg = this.rootEl.querySelector(".nav-logo-img");
+    const logoWrap = this.rootEl.querySelector(".nav-logo-wrap");
+    if (logoImg && logoWrap) {
+      logoImg.addEventListener("error", () => {
+        logoWrap.classList.add("is-fallback");
+      });
+    }
+  }
+
+  _mountTerminal() {
+    if (!this.terminalMountEl) return;
+    this.terminal = new TerminalWidget(this.terminalMountEl, {
+      portfolioData: this.portfolioData,
+      onNavigateSection: (sectionId) => {
+        this.scrollToSection(sectionId);
+      },
+      onFilterSkills: (groupId) => {
+        this.setActiveSkillFilter(groupId, { notify: true });
+      },
+    });
+  }
+
+  _bindEvents() {
+    this.rootEl.addEventListener("click", this._onClick);
+  }
+
+  _setupScrollSpy() {
+    this._navSectionEls = NAV_SECTIONS.map((s) => this.rootEl.querySelector(`#${s.id}`)).filter(Boolean);
+    this._updateScrollSpy();
+  }
+
+  _updateScrollSpy() {
+    if (!this._navSectionEls.length) return;
+
+    const docEl = document.documentElement;
+    const atBottom =
+      window.innerHeight + window.scrollY >= Math.max(docEl.scrollHeight, document.body.scrollHeight) - 24;
+    if (atBottom) {
+      const lastId = this._navSectionEls[this._navSectionEls.length - 1]?.id;
+      if (lastId && lastId !== this.state.activeSection) {
+        this._setActiveNav(lastId);
+      }
+      return;
+    }
+
+    const probeY = 160;
+    let activeId = this._navSectionEls[0].id;
+    for (const el of this._navSectionEls) {
+      if (el.getBoundingClientRect().top <= probeY) {
+        activeId = el.id;
+      } else {
+        break;
+      }
+    }
+
+    if (activeId !== this.state.activeSection) {
+      this._setActiveNav(activeId);
+    }
+  }
+
+  _setupTimelineScroll() {
+    if (!this.timelineSectionEl || !this.timelineBodyEl || !this.timelineTrackEl || !this.timelineProgressEl) {
+      return;
+    }
+
+    const measure = () => {
+      this._timelineHeight = this.timelineBodyEl.getBoundingClientRect().height;
+      this.timelineTrackEl.style.height = `${Math.round(this._timelineHeight)}px`;
+      this._updateTimelineProgress();
+    };
+
+    measure();
+
+    if (typeof ResizeObserver !== "undefined") {
+      this._timelineResizeObserver = new ResizeObserver(measure);
+      this._timelineResizeObserver.observe(this.timelineBodyEl);
+    }
+
+    window.addEventListener("scroll", this._onWindowScroll, { passive: true });
+    window.addEventListener("resize", this._onWindowResize, { passive: true });
+  }
+
+  _handleTimelineResize() {
+    if (!this.timelineBodyEl || !this.timelineTrackEl) return;
+    this._timelineHeight = this.timelineBodyEl.getBoundingClientRect().height;
+    this.timelineTrackEl.style.height = `${Math.round(this._timelineHeight)}px`;
+    this._scheduleTimelineUpdate();
+  }
+
+  _scheduleTimelineUpdate() {
+    if (this._scrollRaf) return;
+    this._scrollRaf = requestAnimationFrame(() => {
+      this._scrollRaf = 0;
+      this._updateTimelineProgress();
+      this._updateScrollSpy();
+    });
+  }
+
+  _updateTimelineProgress() {
+    if (!this.timelineSectionEl || !this.timelineProgressEl) return;
+
+    const rect = this.timelineSectionEl.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+
+    // Faithful match to Framer Motion offset: ["start 15%", "end 55%"]
+    const startOffset = 0.15 * vh;
+    const endOffset = 0.55 * vh;
+    const travelRange = Math.max(1, rect.height - (endOffset - startOffset));
+    const progress = clamp((startOffset - rect.top) / travelRange, 0, 1);
+
+    const beamHeight = progress * this._timelineHeight;
+    const opacity = clamp(progress / 0.1, 0, 1);
+
+    this.timelineProgressEl.style.height = `${beamHeight.toFixed(1)}px`;
+    this.timelineProgressEl.style.opacity = opacity.toFixed(3);
+
+    // Subtly light up each entry's marker dot once the beam reaches it
+    const bodyTop = this.timelineBodyEl.getBoundingClientRect().top;
+    const beamBottomViewport = bodyTop + beamHeight;
+    this.timelineEntries.forEach((entry) => {
+      const marker = entry.querySelector(".timeline-marker");
+      const markerCenterY = marker
+        ? marker.getBoundingClientRect().top + marker.getBoundingClientRect().height * 0.5
+        : entry.getBoundingClientRect().top + 20;
+      entry.classList.toggle("is-passed", beamBottomViewport >= markerCenterY && progress > 0.01);
+    });
+  }
+
+  _setActiveNav(sectionId) {
+    if (!sectionId) return;
+    this.state.activeSection = sectionId;
+    this.navLinks.forEach((link) => {
+      const active = link.dataset.navSection === sectionId;
+      link.classList.toggle("is-active", active);
+      if (active) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  _showToast(message) {
+    if (!this.toastEl) return;
+    this.toastEl.textContent = message;
+    this.toastEl.classList.add("is-visible");
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this.toastEl?.classList.remove("is-visible");
+    }, 2200);
+  }
+
+  _handleClick(e) {
+    const navTrigger = e.target.closest("[data-nav-section]");
+    if (navTrigger) {
+      e.preventDefault();
+      this.scrollToSection(navTrigger.dataset.navSection);
+      return;
+    }
+
+    const projectFilterBtn = e.target.closest("[data-project-filter]");
+    if (projectFilterBtn) {
+      this._setProjectFilter(projectFilterBtn.dataset.projectFilter);
+      return;
+    }
+
+    const skillFilterBtn = e.target.closest("[data-skill-filter]");
+    if (skillFilterBtn) {
+      const clicked = skillFilterBtn.dataset.skillFilter;
+      const next =
+        clicked !== "all" && this.state.skillFilter === clicked ? "all" : clicked;
+      this.setActiveSkillFilter(next, { notify: true });
+      return;
+    }
+
+    const copyBtn = e.target.closest("[data-copy-value]");
+    if (copyBtn) {
+      const val = copyBtn.dataset.copyValue;
+      const label = copyBtn.dataset.copyLabel || "Link";
+      copyTextToClipboard(val).then((ok) => {
+        this._showToast(ok ? `Copied ${label} URL` : `Copy failed — ${val}`);
+      });
+      return;
+    }
+
+    const actionBtn = e.target.closest("[data-action]");
+    if (!actionBtn) return;
+
+    switch (actionBtn.dataset.action) {
+      case "skills-reset":
+        this.onResetSkillsCamera?.();
+        this._showToast("Skills orbit camera reset");
+        break;
+      default:
+        break;
+    }
+  }
+
+  _setProjectFilter(category) {
+    if (!category) return;
+    this.state.projectFilter = category;
+
+    const tabs = this.rootEl.querySelectorAll("[data-project-filter]");
+    tabs.forEach((tab) => {
+      const active = tab.dataset.projectFilter === category;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+
+    if (this.projectsGridHostEl) {
+      this.projectsGridHostEl.innerHTML = renderProjectCardsMarkup(this.portfolioData, category);
+    }
+  }
+
+  /* ========================================================================
+     Public Contract Methods (per #36)
+     ======================================================================== */
+
+  getMountNodes() {
+    return {
+      skillsCanvasEl: this.skillsCanvasEl,
+    };
+  }
+
+  setActiveSkillFilter(groupId, { notify = false } = {}) {
+    const resolved = groupId || "all";
+    this.state.skillFilter = resolved;
+
+    const tabs = this.rootEl.querySelectorAll("[data-skill-filter]");
+    tabs.forEach((tab) => {
+      const active = tab.dataset.skillFilter === resolved;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+
+    if (notify) {
+      this.onFilterSkills?.(resolved);
+    }
+  }
+
+  setHoveredSkill(skill, pos) {
+    if (!this.skillsTooltipEl || !this.skillsStageWrapEl) return;
+
+    if (!skill || !pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
+      this.skillsTooltipEl.classList.remove("is-visible");
+      this.skillsTooltipEl.setAttribute("aria-hidden", "true");
+      return;
+    }
+
+    if (this.skillsTooltipDotEl) {
+      this.skillsTooltipDotEl.style.background = skill.color || "#60A5FA";
+    }
+    if (this.skillsTooltipNameEl) {
+      this.skillsTooltipNameEl.textContent = skill.name || "";
+    }
+    if (this.skillsTooltipCatEl) {
+      this.skillsTooltipCatEl.textContent = skill.category || skill.groupId || "";
+      this.skillsTooltipCatEl.style.display = skill.category || skill.groupId ? "inline" : "none";
+    }
+
+    // Make visible first so offsetWidth/offsetHeight reflect latest content
+    this.skillsTooltipEl.classList.add("is-visible");
+    this.skillsTooltipEl.setAttribute("aria-hidden", "false");
+
+    const stageW = this.skillsStageWrapEl.clientWidth || 640;
+    const stageH = this.skillsStageWrapEl.clientHeight || 500;
+    const tipW = this.skillsTooltipEl.offsetWidth || 150;
+    const tipH = this.skillsTooltipEl.offsetHeight || 34;
+    const pad = 12;
+
+    const clampedX = clamp(pos.x - tipW * 0.5, pad, Math.max(pad, stageW - tipW - pad));
+    let topY = pos.y - tipH - 38;
+    if (topY < pad) {
+      topY = clamp(pos.y + 40, pad, Math.max(pad, stageH - tipH - pad));
+    }
+
+    this.skillsTooltipEl.style.transform = `translate3d(${Math.round(clampedX)}px, ${Math.round(topY)}px, 0)`;
+  }
+
+  scrollToSection(sectionId) {
+    if (!sectionId) return;
+    const cleanId = String(sectionId).replace(/^#/, "");
+    const target = this.rootEl.querySelector(`#${cleanId}`);
+    if (!target) return;
+
+    this._setActiveNav(cleanId);
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  dispose() {
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    if (this._scrollRaf) cancelAnimationFrame(this._scrollRaf);
+    this._timelineResizeObserver?.disconnect();
+    window.removeEventListener("scroll", this._onWindowScroll);
+    window.removeEventListener("resize", this._onWindowResize);
+    this.rootEl?.removeEventListener("click", this._onClick);
+    this.terminal?.dispose?.();
+    if (this.rootEl) this.rootEl.innerHTML = "";
+  }
+}

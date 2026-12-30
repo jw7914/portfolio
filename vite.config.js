@@ -1,20 +1,18 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  base: "/",
   server: {
-    watch: {
-      usePolling: true,
-      interval: 500,
-    },
+    port: 5173,
+    host: true,
   },
-  resolve: {
-    alias: {
-      "@": "/src",
-    },
+  preview: {
+    port: 4173,
+    host: true,
   },
-  base: "https://jw7914-portfolio.vercel.app",
+  build: {
+    target: "esnext",
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+  },
 });

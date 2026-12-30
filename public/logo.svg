@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Jason Wu — JW Logo">
+  <defs>
+    <!-- Calm neutral matte charcoal/zinc squircle surface -->
+    <linearGradient id="sqBg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#1A1A1E" />
+      <stop offset="45%" stop-color="#111114" />
+      <stop offset="100%" stop-color="#09090B" />
+    </linearGradient>
+
+    <!-- Subtle architectural top sheen -->
+    <linearGradient id="sqSheen" x1="50%" y1="0%" x2="50%" y2="42%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Crisp top-lit machined hairline border -->
+    <linearGradient id="sqBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24" />
+      <stop offset="38%" stop-color="#A1A1AA" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.09" />
+    </linearGradient>
+
+    <!-- Forward ribbon planes: high-contrast pure crisp white -->
+    <linearGradient id="planeFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F4F4F5" />
+    </linearGradient>
+
+    <!-- Receding folded ribbon plane 1 (neutral brushed zinc-silver with crease depth) -->
+    <linearGradient id="planeFold1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B6B73" />
+      <stop offset="28%" stop-color="#9B9BA4" />
+      <stop offset="74%" stop-color="#B4B4BC" />
+      <stop offset="100%" stop-color="#76767F" />
+    </linearGradient>
+
+    <!-- Receding folded ribbon plane 2 -->
+    <linearGradient id="planeFold2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#71717A" />
+      <stop offset="30%" stop-color="#A1A1AA" />
+      <stop offset="74%" stop-color="#B8B8C0" />
+      <stop offset="100%" stop-color="#76767F" />
+    </linearGradient>
+
+    <!-- Single restrained cool slate-blue precision accent -->
+    <linearGradient id="slateAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+  </defs>
+
+  <!-- Matte Neutral Zinc Squircle (transparent outside) -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#sqBg)" />
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#sqSheen)" />
+  <rect x="18.5" y="18.5" width="475" height="475" rx="109.5" fill="none" stroke="url(#sqBorder)" stroke-width="5" />
+
+  <!-- Continuous Folded-Ribbon JW Architectural Ligature -->
+  <g>
+    <!-- Receding diagonal fold 1: shared J pillar top -> W first valley -->
+    <polygon points="182,148 224,148 292,364 250,364" fill="url(#planeFold1)" />
+
+    <!-- Receding diagonal fold 2: W center apex -> W second valley -->
+    <polygon points="295,204 337,204 382,364 340,364" fill="url(#planeFold2)" />
+
+    <!-- Forward plane 1: Sculpted Swiss geometric J + shared vertical pillar -->
+    <path
+      d="M 90 290 L 131 290 L 131 304 C 131 319 140 326 156 326 C 173 326 182 316 182 297 L 182 148 L 224 148 L 224 298 C 224 341 196 366 152 366 C 111 366 90 341 90 303 Z"
+      fill="url(#planeFront)"
+    />
+
+    <!-- Forward plane 2: W ascending central stroke -->
+    <polygon points="250,364 292,364 337,204 295,204" fill="url(#planeFront)" />
+
+    <!-- Forward plane 3: W ascending right terminal stroke (lower white portion, exact join at y=175) -->
+    <polygon points="340,364 382,364 417,175 375,175" fill="url(#planeFront)" />
+
+    <!-- Single restrained slate-blue slope-matched architectural tip (top 27px of W terminal, 0.8px underlap to prevent hair seam) -->
+    <polygon points="374.85,175.8 416.85,175.8 422,148 380,148" fill="url(#slateAccent)" />
+  </g>
+</svg>
