@@ -80,29 +80,6 @@ export function renderNavbar(portfolioData) {
             `
             ).join("")}
           </nav>
-
-          <div class="nav-actions">
-            <a
-              class="nav-icon-link"
-              href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="GitHub"
-              title="GitHub"
-            >
-              ${ICONS.github}
-            </a>
-            <a
-              class="nav-icon-link"
-              href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="LinkedIn"
-              title="LinkedIn"
-            >
-              ${ICONS.linkedin}
-            </a>
-          </div>
         </div>
       </div>
     </header>
