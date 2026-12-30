@@ -322,9 +322,7 @@ export class TerminalWidget {
       `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
 
     const hintLine = this._appendHtmlLine(
-      `Type ${cmdWord("help")} for commands (${["repos", "time", "ping", "env", "contact", "clear"]
-        .map(cmdWord)
-        .join(", ")}).`,
+      `Type ${cmdWord("help")} for commands.`,
       "muted"
     );
 
@@ -583,14 +581,10 @@ export class TerminalWidget {
     this._appendLine("Available commands:", "system");
     const rows = [
       ["repos", "repos", "Fetch 5 most recently updated GitHub repos"],
-      ["time", "time", "Live SF, NYC, UTC & local timezone sync"],
-      ["ping", "ping", "Measure live HTTP round-trip latency"],
-      ["env", "env", "Display viewport, WebGL2 GPU & client info"],
       ["copy github", "copy <github|linkedin|url>", "Copy link directly to clipboard"],
       ["open github", "open <github|linkedin>", "Open profile in a new tab"],
-      ["contact", "contact", "Jump to Get in Touch & focus message form"],
       ["focus languages", "focus <all|languages|frameworks|databases|tools>", "Filter 3D skills orbit"],
-      ["clear", "clear", "Reset terminal to live env + ping view"],
+      ["clear", "clear", "Reset terminal to live diagnostics view"],
     ];
     rows.forEach(([runCmd, label, desc]) => {
       const padded = label.padEnd(48);
