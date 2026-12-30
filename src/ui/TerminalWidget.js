@@ -518,7 +518,7 @@ export class TerminalWidget {
     this._latencyValEl = valEls.Latency || null;
 
     const cmdWord = (c) =>
-      `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
+      `<button type="button" class="term-cmd-link" data-cli-fill="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
 
     const hintLine = this._appendHtmlLine(
       `Type ${cmdWord("help")} for commands.`,
@@ -570,14 +570,31 @@ export class TerminalWidget {
       this.wakeUp({ instant: true });
     }
     this.setScrollProgress(1);
-    const quickBtn = e.target.closest("[data-cli-run]");
-    if (quickBtn) {
+    const fillBtn = e.target.closest("[data-cli-fill], [data-cli-run]");
+    if (fillBtn) {
+      if (this._composer?.sending) return;
       if (this._composer) {
         this._composer = null;
         this._setNormalPrompt();
       }
-      this.runCommand(quickBtn.dataset.cliRun);
-      this.inputEl?.focus();
+      const cmdText = fillBtn.dataset.cliFill ?? fillBtn.dataset.cliRun ?? "";
+      if (this.inputEl) {
+        this.inputEl.value = cmdText;
+        this.historyIndex = -1;
+        this.draftInput = "";
+        try {
+          this.inputEl.focus({ preventScroll: true });
+        } catch {
+          this.inputEl.focus();
+        }
+        const len = cmdText.length;
+        try {
+          this.inputEl.setSelectionRange(len, len);
+        } catch {
+          // Ignore if unsupported
+        }
+      }
+      this._scrollToBottom({ smooth: true });
       return;
     }
     if (e.target.closest("a") || e.target.closest("button")) return;
@@ -1048,7 +1065,7 @@ export class TerminalWidget {
           ? "term-ls-dir"
           : "term-ls-file";
     if (entry.runCmd) {
-      return `<button type="button" class="term-ls-entry ${cls}" data-cli-run="${escapeHtml(entry.runCmd)}">${escapeHtml(entry.name)}</button>`;
+      return `<button type="button" class="term-ls-entry ${cls}" data-cli-fill="${escapeHtml(entry.runCmd)}">${escapeHtml(entry.name)}</button>`;
     }
     return `<span class="${cls}">${escapeHtml(entry.name)}</span>`;
   }
@@ -1281,21 +1298,21 @@ export class TerminalWidget {
     this._appendLine("Available commands:", "system");
     const rows = [
       ["ls", "ls [-la] [file]", "List directory contents"],
-      ["cat README.md", "cat <file>", "Print file contents"],
-      ["open github.txt", "open <file>", "Open link or file (alias: xdg-open)"],
+      ["cat ", "cat <file>", "Print file contents"],
+      ["open ", "open <file>", "Open link or file (alias: xdg-open)"],
       ["./contact", "./contact", "Send a message to Jason"],
       ["./repos.sh", "./repos.sh", "Fetch recent GitHub repositories"],
-      ["copy github.txt", "copy <file>", "Copy file contents or URL (or | pbcopy)"],
+      ["copy ", "copy <file>", "Copy file contents or URL (or | pbcopy)"],
       ["env", "env", "Show client runtime telemetry"],
       ["pwd", "pwd", "Print working directory"],
       ["whoami", "whoami", "Print effective user"],
       ["clear", "clear", "Reset terminal screen"],
     ];
-    rows.forEach(([runCmd, label, desc]) => {
+    rows.forEach(([fillCmd, label, desc]) => {
       const padded = label.padEnd(22);
       const trailingSpaces = padded.slice(label.length);
       this._appendHtmlLine(
-        `  <button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(runCmd)}">${escapeHtml(label)}</button>${escapeHtml(trailingSpaces)}<span class="term-help-desc">${escapeHtml(desc)}</span>`
+        `  <button type="button" class="term-cmd-link" data-cli-fill="${escapeHtml(fillCmd)}">${escapeHtml(label)}</button>${escapeHtml(trailingSpaces)}<span class="term-help-desc">${escapeHtml(desc)}</span>`
       );
     });
   }
@@ -1435,8 +1452,11 @@ export class TerminalWidget {
     return div;
   }
 
-  _scrollToBottom() {
-    if (this.screenEl) {
+  _scrollToBottom({ smooth = false } = {}) {
+    if (!this.screenEl) return;
+    if (smooth && typeof this.screenEl.scrollTo === "function") {
+      this.screenEl.scrollTo({ top: this.screenEl.scrollHeight, behavior: "smooth" });
+    } else {
       this.screenEl.scrollTop = this.screenEl.scrollHeight;
     }
   }
