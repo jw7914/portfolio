@@ -11,6 +11,21 @@ import { escapeHtml } from "./sections.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const NORMAL_PROMPT_HTML =
+  '<span class="cli-prompt-user">guest<span class="cli-prompt-host">@jw7914.com</span></span>:<span class="cli-prompt-dir">~</span><span class="cli-prompt-space"> </span><span class="cli-prompt-symbol">$</span>';
+
+const MOBILE_SHELL_KEYS = [
+  { label: "ls", fill: "ls" },
+  { label: "./contact", fill: "./contact" },
+  { label: "cat", fill: "cat " },
+  { label: "open", fill: "open " },
+  { label: "./repos.sh", fill: "./repos.sh" },
+  { label: "help", fill: "help" },
+  { label: "clear", fill: "clear" },
+];
+
+const MOBILE_FILENAME_KEYS = ["linkedin.txt", "github.txt", "README.md"];
+
 const COMMAND_LIST = [
   "ls",
   "cat",
@@ -175,11 +190,21 @@ export class TerminalWidget {
     this._motdCache = null;
     this._pingProbePromise = null;
     this._latencyValEl = null;
+    this._mobileBarSignature = "";
 
     this._onKeyDown = this._handleKeyDown.bind(this);
-    this._onFormSubmit = (e) => e.preventDefault();
+    this._onFormSubmit = (e) => {
+      e.preventDefault();
+      this._submitCurrentInput();
+    };
     this._onContainerClick = this._handleContainerClick.bind(this);
     this._onInputFocus = () => this.wakeUp({ instant: true });
+    this._onInputChange = () => this._syncMobileBar();
+    this._onMobileBarMouseDown = (e) => {
+      if (e.target.closest("button")) {
+        e.preventDefault();
+      }
+    };
 
     this._render();
     this._printStandby();
@@ -318,19 +343,23 @@ export class TerminalWidget {
           <div class="cli-output" data-terminal-output aria-live="polite"></div>
 
           <form class="cli-prompt-line" data-terminal-form>
-            <label class="cli-prompt" for="cli-input" data-terminal-prompt><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></label>
+            <label class="cli-prompt" for="cli-input" data-terminal-prompt>${NORMAL_PROMPT_HTML}</label>
             <input
               id="cli-input"
               type="text"
+              inputmode="text"
               class="cli-input"
               autocomplete="off"
               autocorrect="off"
-              autocapitalize="off"
+              autocapitalize="none"
+              enterkeyhint="send"
               spellcheck="false"
               aria-label="Terminal command input"
             />
           </form>
         </div>
+
+        <div class="cli-mobile-bar" data-terminal-mobile-bar role="toolbar" aria-label="Mobile shell controls"></div>
       </div>
     `;
 
@@ -340,11 +369,16 @@ export class TerminalWidget {
     this.formEl = this.mountEl.querySelector("[data-terminal-form]");
     this.promptEl = this.mountEl.querySelector("[data-terminal-prompt]");
     this.inputEl = this.mountEl.querySelector("#cli-input");
+    this.mobileBarEl = this.mountEl.querySelector("[data-terminal-mobile-bar]");
 
     this.formEl.addEventListener("submit", this._onFormSubmit);
     this.inputEl.addEventListener("keydown", this._onKeyDown);
     this.inputEl.addEventListener("focus", this._onInputFocus);
+    this.inputEl.addEventListener("input", this._onInputChange);
     this.rootEl.addEventListener("click", this._onContainerClick);
+    this.mobileBarEl?.addEventListener("mousedown", this._onMobileBarMouseDown);
+
+    this._syncMobileBar(true);
   }
 
   _printStandby() {
@@ -559,12 +593,180 @@ export class TerminalWidget {
     this.inputEl?.focus();
   }
 
+  _focusInputAtEnd() {
+    if (!this.inputEl) return;
+    try {
+      this.inputEl.focus({ preventScroll: true });
+    } catch {
+      this.inputEl.focus();
+    }
+    const len = this.inputEl.value.length;
+    try {
+      this.inputEl.setSelectionRange(len, len);
+    } catch {
+      // Ignore if unsupported (e.g. type="email" in some engines)
+    }
+  }
+
+  _populateInput(text) {
+    if (!this.inputEl) return;
+    this.inputEl.value = text;
+    this.historyIndex = -1;
+    this.draftInput = "";
+    this._focusInputAtEnd();
+    this._syncMobileBar();
+    this._scrollToBottom({ smooth: true });
+  }
+
+  _submitCurrentInput() {
+    if (!this.inputEl || this._composer?.sending) return;
+    const raw = this.inputEl.value;
+    this.inputEl.value = "";
+    this.historyIndex = -1;
+    this.draftInput = "";
+    if (this._composer) {
+      this._handleComposerInput(raw);
+    } else {
+      this.runCommand(raw);
+    }
+    this._syncMobileBar();
+  }
+
+  _historyUp() {
+    if (!this.inputEl || this.history.length === 0) return;
+    if (this.historyIndex === -1) {
+      this.draftInput = this.inputEl.value;
+      this.historyIndex = this.history.length - 1;
+    } else if (this.historyIndex > 0) {
+      this.historyIndex -= 1;
+    }
+    this.inputEl.value = this.history[this.historyIndex] ?? "";
+    this._focusInputAtEnd();
+    this._syncMobileBar();
+  }
+
+  _syncMobileBar(force = false) {
+    if (!this.mobileBarEl) return;
+
+    let signature = "shell";
+    let argCmd = "";
+
+    if (this._composer) {
+      signature = `compose:${this._composer.step}`;
+    } else {
+      const val = this.inputEl?.value || "";
+      const argMatch = val.match(/^(cat|open|xdg-open|copy)\s+/i);
+      if (argMatch) {
+        argCmd = argMatch[1];
+        signature = `arg:${argCmd.toLowerCase()}`;
+      }
+    }
+
+    if (!force && signature === this._mobileBarSignature) return;
+    this._mobileBarSignature = signature;
+
+    if (this._composer) {
+      const step = this._composer.step;
+      if (step === "confirm") {
+        this.mobileBarEl.innerHTML = `
+          <div class="cli-mobile-keys">
+            <button type="button" class="cli-mobile-key cli-mobile-key--danger" data-mobile-action="esc">Esc</button>
+            <button type="button" class="cli-mobile-key" data-mobile-fill="y">y</button>
+            <button type="button" class="cli-mobile-key" data-mobile-fill="n">n</button>
+            <span class="cli-mobile-step">Confirm send</span>
+          </div>
+          <div class="cli-mobile-actions">
+            <button type="button" class="cli-mobile-key cli-mobile-key--primary" data-mobile-action="enter" aria-label="Submit">↵</button>
+          </div>
+        `;
+        return;
+      }
+
+      const stepLabel =
+        step === "name"
+          ? "Step 1/3 · name"
+          : step === "email"
+            ? "Step 2/3 · email"
+            : "Step 3/3 · message";
+
+      this.mobileBarEl.innerHTML = `
+        <div class="cli-mobile-keys">
+          <button type="button" class="cli-mobile-key cli-mobile-key--danger" data-mobile-action="esc">Esc</button>
+          <span class="cli-mobile-step">${escapeHtml(stepLabel)}</span>
+        </div>
+        <div class="cli-mobile-actions">
+          <button type="button" class="cli-mobile-key cli-mobile-key--primary" data-mobile-action="enter" aria-label="Next step">↵</button>
+        </div>
+      `;
+      return;
+    }
+
+    const fileKeysHtml = argCmd
+      ? MOBILE_FILENAME_KEYS.map(
+          (name) =>
+            `<button type="button" class="cli-mobile-key cli-mobile-key--file" data-mobile-fill="${escapeHtml(`${argCmd} ${name}`)}">${escapeHtml(name)}</button>`
+        ).join("")
+      : "";
+
+    const shellKeysHtml = MOBILE_SHELL_KEYS.map(
+      (item) =>
+        `<button type="button" class="cli-mobile-key" data-mobile-fill="${escapeHtml(item.fill)}">${escapeHtml(item.label)}</button>`
+    ).join("");
+
+    this.mobileBarEl.innerHTML = `
+      <div class="cli-mobile-keys">
+        ${fileKeysHtml}
+        ${shellKeysHtml}
+      </div>
+      <div class="cli-mobile-actions">
+        <button type="button" class="cli-mobile-key cli-mobile-key--action" data-mobile-action="tab" aria-label="Autocomplete">Tab</button>
+        <button type="button" class="cli-mobile-key cli-mobile-key--action" data-mobile-action="history-up" aria-label="Previous command">↑</button>
+        <button type="button" class="cli-mobile-key cli-mobile-key--primary" data-mobile-action="enter" aria-label="Run command">↵</button>
+      </div>
+    `;
+  }
+
   _handleContainerClick(e) {
     this._userInteracted = true;
     if (!this._awake) {
       this.wakeUp({ instant: true });
     }
     this.setScrollProgress(1);
+
+    const mobileActionBtn = e.target.closest("[data-mobile-action]");
+    if (mobileActionBtn) {
+      const action = mobileActionBtn.dataset.mobileAction;
+      if (action === "tab") {
+        if (!this._composer) {
+          this._autocomplete();
+          this._focusInputAtEnd();
+          this._syncMobileBar();
+        }
+      } else if (action === "history-up") {
+        if (!this._composer) {
+          this._historyUp();
+        }
+      } else if (action === "enter") {
+        this._submitCurrentInput();
+        if (!this._composer?.sending) {
+          this._focusInputAtEnd();
+        }
+      } else if (action === "esc") {
+        if (this._composer && !this._composer.sending) {
+          if (this.inputEl) this.inputEl.value = "";
+          this._cancelComposer();
+        }
+      }
+      return;
+    }
+
+    const mobileFillBtn = e.target.closest("[data-mobile-fill]");
+    if (mobileFillBtn) {
+      if (this._composer?.sending) return;
+      this._populateInput(mobileFillBtn.dataset.mobileFill ?? "");
+      return;
+    }
+
     const fillBtn = e.target.closest("[data-cli-fill], [data-cli-run]");
     if (fillBtn) {
       if (this._composer?.sending) return;
@@ -573,23 +775,7 @@ export class TerminalWidget {
         this._setNormalPrompt();
       }
       const cmdText = fillBtn.dataset.cliFill ?? fillBtn.dataset.cliRun ?? "";
-      if (this.inputEl) {
-        this.inputEl.value = cmdText;
-        this.historyIndex = -1;
-        this.draftInput = "";
-        try {
-          this.inputEl.focus({ preventScroll: true });
-        } catch {
-          this.inputEl.focus();
-        }
-        const len = cmdText.length;
-        try {
-          this.inputEl.setSelectionRange(len, len);
-        } catch {
-          // Ignore if unsupported
-        }
-      }
-      this._scrollToBottom({ smooth: true });
+      this._populateInput(cmdText);
       return;
     }
     if (e.target.closest("a") || e.target.closest("button")) return;
@@ -624,15 +810,7 @@ export class TerminalWidget {
 
     if (e.key === "Enter") {
       e.preventDefault();
-      const raw = this.inputEl.value;
-      this.inputEl.value = "";
-      this.historyIndex = -1;
-      this.draftInput = "";
-      if (this._composer) {
-        this._handleComposerInput(raw);
-      } else {
-        this.runCommand(raw);
-      }
+      this._submitCurrentInput();
       return;
     }
 
@@ -642,14 +820,7 @@ export class TerminalWidget {
 
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (this.history.length === 0) return;
-      if (this.historyIndex === -1) {
-        this.draftInput = this.inputEl.value;
-        this.historyIndex = this.history.length - 1;
-      } else if (this.historyIndex > 0) {
-        this.historyIndex -= 1;
-      }
-      this.inputEl.value = this.history[this.historyIndex] ?? "";
+      this._historyUp();
       return;
     }
 
@@ -663,12 +834,14 @@ export class TerminalWidget {
         this.historyIndex = -1;
         this.inputEl.value = this.draftInput;
       }
+      this._syncMobileBar();
       return;
     }
 
     if (e.key === "Tab") {
       e.preventDefault();
       this._autocomplete();
+      this._syncMobileBar();
     }
   }
 
@@ -729,22 +902,53 @@ export class TerminalWidget {
 
   _setNormalPrompt() {
     if (this.promptEl) {
-      this.promptEl.innerHTML = `<span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span>`;
+      this.promptEl.innerHTML = NORMAL_PROMPT_HTML;
     }
     if (this.inputEl) {
       this.inputEl.disabled = false;
+      this.inputEl.type = "text";
+      this.inputEl.setAttribute("inputmode", "text");
+      this.inputEl.setAttribute("autocapitalize", "none");
+      this.inputEl.setAttribute("enterkeyhint", "send");
       this.inputEl.placeholder = "";
     }
+    this._syncMobileBar(true);
   }
 
-  _setComposerPrompt(label, placeholder) {
+  _setComposerPrompt(label, placeholder, step = "name") {
     if (this.promptEl) {
       this.promptEl.innerHTML = `<span class="cli-prompt-step">${escapeHtml(label)}</span>`;
     }
     if (this.inputEl) {
+      if (step === "email") {
+        this.inputEl.type = "email";
+        this.inputEl.setAttribute("inputmode", "email");
+        this.inputEl.setAttribute("autocapitalize", "none");
+        this.inputEl.setAttribute("enterkeyhint", "next");
+      } else if (step === "name") {
+        this.inputEl.type = "text";
+        this.inputEl.setAttribute("inputmode", "text");
+        this.inputEl.setAttribute("autocapitalize", "words");
+        this.inputEl.setAttribute("enterkeyhint", "next");
+      } else if (step === "message") {
+        this.inputEl.type = "text";
+        this.inputEl.setAttribute("inputmode", "text");
+        this.inputEl.setAttribute("autocapitalize", "sentences");
+        this.inputEl.setAttribute("enterkeyhint", "done");
+      } else {
+        this.inputEl.type = "text";
+        this.inputEl.setAttribute("inputmode", "text");
+        this.inputEl.setAttribute("autocapitalize", "none");
+        this.inputEl.setAttribute("enterkeyhint", "send");
+      }
       this.inputEl.placeholder = placeholder;
-      this.inputEl.focus();
+      try {
+        this.inputEl.focus({ preventScroll: true });
+      } catch {
+        this.inputEl.focus();
+      }
     }
+    this._syncMobileBar(true);
     this._scrollToBottom();
   }
 
@@ -755,7 +959,7 @@ export class TerminalWidget {
       sending: false,
     };
     this._appendLine("Compose message to Jason Wu (Esc or Ctrl+C to cancel)", "muted");
-    this._setComposerPrompt("  name:", "Your name");
+    this._setComposerPrompt("  name:", "Your name", "name");
   }
 
   _cancelComposer() {
@@ -763,7 +967,7 @@ export class TerminalWidget {
     this._composer = null;
     this._appendLine("  cancelled.", "muted");
     this._setNormalPrompt();
-    this.inputEl?.focus();
+    this._focusInputAtEnd();
   }
 
   _handleComposerInput(rawInput) {
@@ -784,7 +988,7 @@ export class TerminalWidget {
       this._appendLine(`  name: ${val}`, "cmd");
       comp.data.name = val;
       comp.step = "email";
-      this._setComposerPrompt("  email:", "you@example.com");
+      this._setComposerPrompt("  email:", "you@example.com", "email");
       return;
     }
 
@@ -796,7 +1000,7 @@ export class TerminalWidget {
       }
       comp.data.email = val;
       comp.step = "message";
-      this._setComposerPrompt("  message:", "Write your message...");
+      this._setComposerPrompt("  message:", "Write your message...", "message");
       return;
     }
 
@@ -808,7 +1012,7 @@ export class TerminalWidget {
       this._appendLine(`  message: ${val}`, "cmd");
       comp.data.message = val;
       comp.step = "confirm";
-      this._setComposerPrompt("  send message? [Y/n]:", "Y/n");
+      this._setComposerPrompt("  send message? [Y/n]:", "Y/n", "confirm");
       return;
     }
 
@@ -1418,7 +1622,7 @@ export class TerminalWidget {
   _appendCommandEcho(cmdText) {
     const div = document.createElement("div");
     div.className = "term-line term-line--cmd";
-    div.innerHTML = `<span class="term-prompt-tag"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></span>${escapeHtml(cmdText)}`;
+    div.innerHTML = `<span class="term-prompt-tag">${NORMAL_PROMPT_HTML}</span>${escapeHtml(cmdText)}`;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
     return div;
@@ -1457,7 +1661,9 @@ export class TerminalWidget {
     this.formEl?.removeEventListener("submit", this._onFormSubmit);
     this.inputEl?.removeEventListener("keydown", this._onKeyDown);
     this.inputEl?.removeEventListener("focus", this._onInputFocus);
+    this.inputEl?.removeEventListener("input", this._onInputChange);
     this.rootEl?.removeEventListener("click", this._onContainerClick);
+    this.mobileBarEl?.removeEventListener("mousedown", this._onMobileBarMouseDown);
     if (this.mountEl) this.mountEl.innerHTML = "";
   }
 }

@@ -62,10 +62,8 @@ Other scripts:
 
 Configure these environment variables in Vercel to enable the `/api/contact` serverless endpoint:
 
-```env
-RESEND_API_KEY=re_your_api_key
-# Optional: custom verified sender (defaults to "Jason Wu Portfolio <onboarding@resend.dev>")
-RESEND_FROM="Jason Wu Portfolio <hello@jw7914.com>"
-# Optional: destination inbox (defaults to jw7914+contact@nyu.edu)
-CONTACT_TO_EMAIL=jw7914+contact@nyu.edu
+```bash
+RESEND_API_KEY=re_xxxxxxxxx
+RESEND_FROM="Portfolio <hello@mail.example.com>"   # optional
+CONTACT_TO_EMAIL=you@example.com                   # optional
 ```

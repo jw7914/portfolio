@@ -179,6 +179,8 @@ img {
 }
 
 .site-nav.is-scrolled .nav-brand {
+  width: 0;
+  min-width: 0;
   max-width: 0;
   opacity: 0;
   padding: 0;
@@ -1517,6 +1519,99 @@ img {
   opacity: 0;
 }
 
+/* Mobile-Only Termius/Blink-Style Context-Aware SSH Accessory Bar */
+.cli-mobile-bar {
+  display: none;
+}
+
+.cli-mobile-keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cli-mobile-keys::-webkit-scrollbar {
+  display: none;
+}
+
+.cli-mobile-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cli-mobile-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.055);
+  color: #e4e4e7;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 90ms ease;
+}
+
+.cli-mobile-key:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cli-mobile-key--file {
+  border-color: rgba(110, 231, 183, 0.28);
+  background: rgba(110, 231, 183, 0.09);
+  color: #a7f3d0;
+}
+
+.cli-mobile-key--action {
+  min-width: 34px;
+  padding: 0 9px;
+  color: #a1a1aa;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cli-mobile-key--primary {
+  min-width: 38px;
+  padding: 0 11px;
+  border-color: rgba(96, 165, 250, 0.42);
+  background: rgba(96, 165, 250, 0.2);
+  color: #e0f2fe;
+  font-weight: 600;
+}
+
+.cli-mobile-key--danger {
+  border-color: rgba(248, 113, 113, 0.34);
+  background: rgba(248, 113, 113, 0.11);
+  color: #fca5a5;
+}
+
+.cli-mobile-step {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding: 0 4px;
+}
+
 /* ==========================================================================
    Footer & Toast
    ========================================================================== */
@@ -1652,6 +1747,41 @@ img {
   .terminal-scrub-footer {
     display: none;
   }
+
+  .cli-terminal {
+    min-height: 410px;
+    height: auto;
+    max-height: 70svh;
+  }
+
+  .cli-screen {
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .cli-prompt-line {
+    gap: 6px;
+  }
+
+  .cli-prompt {
+    font-size: 13.5px;
+  }
+
+  .cli-input {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .cli-mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(16, 17, 22, 0.96);
+    flex-shrink: 0;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1659,24 +1789,9 @@ img {
     padding: 0 18px;
   }
 
-  .site-nav.is-scrolled .site-nav-shell {
-    max-width: calc(100% - 24px);
-    padding: 0 8px;
-    border-radius: 9999px;
-  }
-
   .nav-links {
-    overflow-x: auto;
-    max-width: 65vw;
-  }
-
-  .site-nav.is-scrolled .nav-links {
-    max-width: 100%;
-  }
-
-  .nav-link {
-    padding: 5px 9px;
-    font-size: 12.5px;
+    overflow-x: visible;
+    max-width: none;
   }
 
   .page-section {
@@ -1691,16 +1806,6 @@ img {
     height: 420px;
   }
 
-  .cli-terminal {
-    min-height: 360px;
-    height: 360px;
-  }
-
-  .cli-screen {
-    padding: 14px 16px;
-    font-size: 12px;
-  }
-
   .terminal-projection-beam {
     height: 76px;
   }
@@ -1711,6 +1816,49 @@ img {
 
   .terminal-projector-pool {
     width: 240px;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-container {
+    padding: 0 16px;
+  }
+
+  .site-nav-inner {
+    gap: 8px;
+  }
+
+  .nav-brand-name {
+    display: none;
+  }
+
+  .nav-links {
+    overflow-x: visible;
+    max-width: none;
+    gap: 2px;
+  }
+
+  .nav-link {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .site-nav.is-scrolled .site-nav-shell {
+    width: fit-content;
+    max-width: calc(100% - 20px);
+    height: 46px;
+    padding: 0 6px;
+    border-radius: 9999px;
+  }
+
+  .site-nav.is-scrolled .site-nav-inner {
+    padding: 0;
+    gap: 0;
+  }
+
+  .cli-prompt-host,
+  .cli-prompt-space {
+    display: none;
   }
 }
 
