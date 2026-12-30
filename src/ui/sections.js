@@ -18,6 +18,7 @@ export const NAV_SECTIONS = [
   { id: "about", label: "About" },
   { id: "experience", label: "Experience" },
   { id: "skills", label: "Skills" },
+  { id: "terminal", label: "Terminal" },
   { id: "contact", label: "Contact" },
 ];
 
@@ -25,6 +26,7 @@ export const ALL_SECTION_IDS = [
   "about",
   "experience",
   "skills",
+  "terminal",
   "contact",
 ];
 
@@ -40,6 +42,9 @@ const ICONS = {
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
   cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>`,
   graduationCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+  mapPin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+  code: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
   send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
 };
 
@@ -112,18 +117,31 @@ export function renderHeroSection(portfolioData) {
     <section id="about" class="page-section hero-section" aria-labelledby="hero-heading">
       <div class="site-container hero-inner">
         <div class="hero-editorial">
-          <div class="hero-pill">
-            <span class="hero-pill-dot" aria-hidden="true"></span>
-            <span>${escapeHtml(profile.role || "Software Engineer @ Google")} · ${escapeHtml(profile.location || "San Francisco Bay Area")}</span>
-          </div>
-
           <h1 id="hero-heading" class="hero-title">Hi, I'm ${escapeHtml(profile.name || "Jason Wu")}.</h1>
 
-          <p class="hero-degree">
-            ${escapeHtml(profile.school || "NYU Tandon School of Engineering")} · ${escapeHtml(profile.degree || "B.S. in Computer Science · Minor in Cybersecurity")}
-          </p>
-
-          <p class="hero-bio">${escapeHtml(profile.bio || "")}</p>
+          <div class="hero-meta-chips" aria-label="Quick overview">
+            <span class="hero-chip hero-chip--role">
+              <span class="hero-chip-dot" aria-hidden="true"></span>
+              ${ICONS.briefcase}
+              <span>SWE @ Google</span>
+            </span>
+            <span class="hero-chip">
+              ${ICONS.mapPin}
+              <span>${escapeHtml(profile.location || "San Francisco Bay Area")}</span>
+            </span>
+            <span class="hero-chip">
+              ${ICONS.graduationCap}
+              <span>NYU Tandon</span>
+            </span>
+            <span class="hero-chip">
+              ${ICONS.code}
+              <span>B.S. Computer Science</span>
+            </span>
+            <span class="hero-chip">
+              ${ICONS.shield}
+              <span>Minor in Cybersecurity</span>
+            </span>
+          </div>
 
           <div class="hero-cta-row">
             <a href="#experience" class="btn btn--primary" data-nav-section="experience">
@@ -368,12 +386,32 @@ function normalizeContactChannels(portfolioData) {
   ];
 }
 
+export function renderTerminalSection() {
+  return `
+    <section id="terminal" class="page-section terminal-section" aria-labelledby="terminal-heading">
+      <div class="site-container">
+        <div class="section-header">
+          <h2 id="terminal-heading" class="section-title">Terminal</h2>
+          <p class="section-subtitle">
+            Interactive developer shell — scroll to wake, type 'help' to explore.
+          </p>
+        </div>
+
+        <div class="terminal-scroll-stage" data-terminal-stage>
+          <div class="terminal-3d-shell" data-terminal-3d>
+            <div class="terminal-bezel-glow" aria-hidden="true"></div>
+            <div class="terminal-mount-host" data-terminal-mount></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 export function renderContactSection(portfolioData) {
   const profile = portfolioData?.PROFILE || {};
   const contactInfo = portfolioData?.CONTACT_INFO || {};
-  const channels = normalizeContactChannels(portfolioData).filter(
-    (ch) => ch.id === "github" || ch.id === "linkedin"
-  );
+  const channels = normalizeContactChannels(portfolioData);
 
   return `
     <section id="contact" class="page-section" aria-labelledby="contact-heading">
@@ -386,7 +424,7 @@ export function renderContactSection(portfolioData) {
         </div>
 
         <div class="contact-grid">
-          <div class="contact-left">
+          <div class="contact-form-col">
             <div class="contact-form-card">
               <form class="contact-form" data-contact-form>
                 <div class="contact-form-row">
@@ -437,12 +475,14 @@ export function renderContactSection(portfolioData) {
                 <div class="contact-status-slot" aria-live="polite" data-contact-status></div>
               </form>
             </div>
+          </div>
 
-            <div class="contact-quick-grid">
+          <div class="contact-channels-col">
+            <div class="contact-cards">
               ${channels
                 .map(
                   (ch) => `
-                <div class="contact-quick-card">
+                <div class="contact-card">
                   <a
                     class="contact-card-main"
                     href="${escapeHtml(ch.url)}"
@@ -453,6 +493,7 @@ export function renderContactSection(portfolioData) {
                     <span class="contact-card-text">
                       <span class="contact-card-label">${escapeHtml(ch.label)}</span>
                       <span class="contact-card-handle">${escapeHtml(ch.handle)}</span>
+                      ${ch.description ? `<span class="contact-card-desc">${escapeHtml(ch.description)}</span>` : ""}
                     </span>
                   </a>
 
@@ -465,6 +506,7 @@ export function renderContactSection(portfolioData) {
                       title="Copy ${escapeHtml(ch.label)} URL"
                     >
                       ${ICONS.copy}
+                      <span>Copy</span>
                     </button>
                     <a
                       class="contact-btn"
@@ -487,8 +529,6 @@ export function renderContactSection(portfolioData) {
               <strong>${escapeHtml(contactInfo.location || profile.location || "San Francisco Bay Area")}</strong>
             </div>
           </div>
-
-          <div class="contact-terminal-wrap" data-terminal-mount></div>
         </div>
       </div>
     </section>

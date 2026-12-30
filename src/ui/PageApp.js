@@ -16,6 +16,7 @@ import {
   renderHeroSection,
   renderNavbar,
   renderSkillsSection,
+  renderTerminalSection,
 } from "./sections.js";
 import { TerminalWidget } from "./TerminalWidget.js";
 
@@ -76,6 +77,11 @@ export class PageApp {
     this._timelineHeight = 0;
     this._scrollRaf = 0;
     this._navSectionEls = [];
+    this._terminalAwoke = false;
+    this._prefersReducedMotion = Boolean(
+      typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    );
 
     this._onClick = this._handleClick.bind(this);
     this._onContactSubmit = this._handleContactSubmit.bind(this);
@@ -88,6 +94,7 @@ export class PageApp {
     this._bindEvents();
     this._setupScrollSpy();
     this._setupTimelineScroll();
+    this._updateTerminal3D();
   }
 
   _renderPage() {
@@ -97,6 +104,7 @@ export class PageApp {
         ${renderHeroSection(this.portfolioData)}
         ${renderExperienceSection(this.portfolioData)}
         ${renderSkillsSection(this.portfolioData, this.state.skillFilter)}
+        ${renderTerminalSection()}
         ${renderContactSection(this.portfolioData)}
       </main>
       ${renderFooter(this.portfolioData)}
@@ -116,6 +124,8 @@ export class PageApp {
     this.contactSubmitLabel = this.rootEl.querySelector("[data-contact-submit-label]");
     this.contactSubmitIcon = this.rootEl.querySelector("[data-contact-submit-icon]");
     this.contactStatusEl = this.rootEl.querySelector("[data-contact-status]");
+    this.terminalStageEl = this.rootEl.querySelector("[data-terminal-stage]");
+    this.terminal3dEl = this.rootEl.querySelector("[data-terminal-3d]");
     this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
     this.toastEl = this.rootEl.querySelector("[data-page-toast]");
     this.navLinks = Array.from(this.rootEl.querySelectorAll(".nav-link[data-nav-section]"));
@@ -289,8 +299,49 @@ export class PageApp {
     this._scrollRaf = requestAnimationFrame(() => {
       this._scrollRaf = 0;
       this._updateTimelineProgress();
+      this._updateTerminal3D();
       this._updateScrollSpy();
     });
+  }
+
+  _updateTerminal3D() {
+    if (!this.terminalStageEl || !this.terminal3dEl) return;
+
+    if (this._prefersReducedMotion) {
+      this.terminal3dEl.style.transform = "translate3d(0, 0px, 0) rotateX(0deg) scale(1)";
+      this.terminal3dEl.style.opacity = "1";
+      this.terminal3dEl.style.setProperty("--wake", "1");
+      if (!this._terminalAwoke) {
+        this._terminalAwoke = true;
+        this.terminal3dEl.classList.add("is-awake");
+        this.terminal?.wakeUp({ instant: true });
+      }
+      return;
+    }
+
+    const rect = this.terminalStageEl.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+
+    // p = 0 when entering bottom (rect.top = 0.95*vh), p = 1 when settled cleanly (rect.top = 0.22*vh)
+    const startY = vh * 0.95;
+    const endY = vh * 0.22;
+    const p = clamp((startY - rect.top) / Math.max(1, startY - endY), 0, 1);
+    const e = 1 - Math.pow(1 - p, 2.2);
+
+    const rotX = (1 - e) * 26;
+    const scale = 0.9 + e * 0.1;
+    const transY = (1 - e) * 44;
+    const opacity = 0.38 + e * 0.62;
+
+    this.terminal3dEl.style.transform = `translate3d(0, ${transY.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    this.terminal3dEl.style.opacity = opacity.toFixed(3);
+    this.terminal3dEl.style.setProperty("--wake", e.toFixed(3));
+
+    if (p >= 0.55 && !this._terminalAwoke) {
+      this._terminalAwoke = true;
+      this.terminal3dEl.classList.add("is-awake");
+      this.terminal?.wakeUp({ instant: false });
+    }
   }
 
   _updateTimelineProgress() {

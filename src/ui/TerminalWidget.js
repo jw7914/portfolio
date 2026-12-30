@@ -1,7 +1,8 @@
 /**
- * Understated Developer Shell (~/jason-wu) embedded inside #contact.
- * Supports: help, whoami, ls [experience|skills], cat <experience-id|profile>,
- * goto <about|experience|skills|contact>,
+ * Understated Developer Shell (~/jason-wu) inside #terminal.
+ * Supports scroll-driven wakeUp() boot sequence + interactive commands:
+ * help, whoami, ls [experience|skills], cat <experience-id|profile>,
+ * goto <about|experience|skills|terminal|contact>,
  * filter <all|languages|frameworks|databases|tools>, links, clear.
  * Includes Up/Down command history and contextual Tab autocomplete.
  */
@@ -27,6 +28,9 @@ const SECTION_ALIASES = {
   exp: "experience",
   skills: "skills",
   stack: "skills",
+  terminal: "terminal",
+  cli: "terminal",
+  shell: "terminal",
   contact: "contact",
 };
 
@@ -34,6 +38,7 @@ const CANONICAL_SECTIONS = [
   "about",
   "experience",
   "skills",
+  "terminal",
   "contact",
 ];
 
@@ -54,12 +59,15 @@ export class TerminalWidget {
     this.history = [];
     this.historyIndex = -1;
     this.draftInput = "";
+    this._awake = false;
+    this._wakeTimers = [];
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onContainerClick = this._handleContainerClick.bind(this);
+    this._onInputFocus = () => this.wakeUp({ instant: true });
 
     this._render();
-    this._printBanner();
+    this._printStandby();
   }
 
   _render() {
@@ -71,6 +79,7 @@ export class TerminalWidget {
               <span></span><span></span><span></span>
             </span>
             <span class="cli-terminal-title">~/jason-wu</span>
+            <span class="cli-status-badge" data-cli-status>standby</span>
           </div>
           <div class="cli-quick-pills">
             <button type="button" class="cli-quick-pill" data-cli-run="whoami">whoami</button>
@@ -100,14 +109,79 @@ export class TerminalWidget {
     this.rootEl = this.mountEl.querySelector(".cli-terminal");
     this.outputEl = this.mountEl.querySelector(".cli-terminal-output");
     this.inputEl = this.mountEl.querySelector(".cli-input");
+    this.statusEl = this.mountEl.querySelector("[data-cli-status]");
 
     this.inputEl.addEventListener("keydown", this._onKeyDown);
+    this.inputEl.addEventListener("focus", this._onInputFocus);
     this.rootEl.addEventListener("click", this._onContainerClick);
   }
 
-  _printBanner() {
-    this._appendLine("Jason Wu — Developer Shell", "system");
-    this._appendLine("Type 'help' for commands · Tab to autocomplete · Up/Down for history.", "muted");
+  _printStandby() {
+    this._appendLine("shell standby — scroll into view or click to wake...", "muted");
+  }
+
+  _clearWakeTimers() {
+    this._wakeTimers.forEach((id) => clearTimeout(id));
+    this._wakeTimers = [];
+  }
+
+  wakeUp({ instant = false } = {}) {
+    if (this._awake) return;
+    this._awake = true;
+
+    this.rootEl?.classList.add("is-awake");
+    if (this.statusEl) {
+      this.statusEl.textContent = "ready";
+      this.statusEl.classList.add("is-ready");
+    }
+
+    if (this.outputEl) {
+      this.outputEl.innerHTML = "";
+    }
+
+    const p = this.portfolioData.PROFILE || {};
+    const bootSummary = `${p.name || "Jason Wu"} — ${p.role || "Software Engineer @ Google"} (YouTube GenAI Video Infra) · ${p.location || "San Francisco Bay Area"}`;
+    const eduLine = `${p.school || "NYU Tandon School of Engineering"} — ${p.degree || "B.S. in Computer Science · Minor in Cybersecurity"}`;
+
+    if (instant) {
+      this._appendCommandEcho("whoami");
+      this._appendLine(bootSummary, "system");
+      this._appendLine(eduLine, "default");
+      this._appendLine("Type 'help' for available commands · Tab to autocomplete · Up/Down for history.", "muted");
+      return;
+    }
+
+    const cmdDiv = document.createElement("div");
+    cmdDiv.className = "term-line term-line--cmd";
+    cmdDiv.innerHTML = `<span class="term-prompt-tag">~/jason-wu $</span><span data-typing-cmd></span>`;
+    this.outputEl.appendChild(cmdDiv);
+    const typingEl = cmdDiv.querySelector("[data-typing-cmd]");
+
+    const cmdText = "whoami";
+    for (let i = 1; i <= cmdText.length; i += 1) {
+      const t = setTimeout(() => {
+        if (typingEl) typingEl.textContent = cmdText.slice(0, i);
+      }, i * 34);
+      this._wakeTimers.push(t);
+    }
+
+    const baseDelay = cmdText.length * 34 + 90;
+    this._wakeTimers.push(
+      setTimeout(() => this._appendLine(bootSummary, "system"), baseDelay)
+    );
+    this._wakeTimers.push(
+      setTimeout(() => this._appendLine(eduLine, "default"), baseDelay + 110)
+    );
+    this._wakeTimers.push(
+      setTimeout(
+        () =>
+          this._appendLine(
+            "Type 'help' for available commands · Tab to autocomplete · Up/Down for history.",
+            "muted"
+          ),
+        baseDelay + 220
+      )
+    );
   }
 
   focus() {
@@ -115,6 +189,9 @@ export class TerminalWidget {
   }
 
   _handleContainerClick(e) {
+    if (!this._awake) {
+      this.wakeUp({ instant: true });
+    }
     const quickBtn = e.target.closest("[data-cli-run]");
     if (quickBtn) {
       this.runCommand(quickBtn.dataset.cliRun);
@@ -226,6 +303,9 @@ export class TerminalWidget {
   }
 
   runCommand(rawInput) {
+    if (!this._awake) {
+      this.wakeUp({ instant: true });
+    }
     const trimmed = String(rawInput || "").trim();
     this._appendCommandEcho(trimmed);
     if (!trimmed) return;
@@ -279,7 +359,7 @@ export class TerminalWidget {
       "  whoami                               Show profile and education",
       "  ls [experience|skills]               List sections or entries",
       "  cat <experience-id|profile>          Print role or profile details",
-      "  goto <section>                       Scroll to about|experience|skills|contact",
+      "  goto <section>                       Scroll to about|experience|skills|terminal|contact",
       "  filter <all|languages|frameworks|databases|tools>  Filter 3D skills orbit",
       "  links                                Show GitHub, LinkedIn, and jw7914.com URLs",
       "  clear                                Clear terminal output",
@@ -424,7 +504,9 @@ export class TerminalWidget {
   }
 
   dispose() {
+    this._clearWakeTimers();
     this.inputEl?.removeEventListener("keydown", this._onKeyDown);
+    this.inputEl?.removeEventListener("focus", this._onInputFocus);
     this.rootEl?.removeEventListener("click", this._onContainerClick);
     if (this.mountEl) this.mountEl.innerHTML = "";
   }
