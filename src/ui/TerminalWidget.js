@@ -799,7 +799,7 @@ export class TerminalWidget {
     comp.sending = true;
     if (this.inputEl) this.inputEl.disabled = true;
 
-    const statusLine = this._appendLine("  transmitting via emailjs ...", "muted");
+    const statusLine = this._appendLine("  transmitting ...", "muted");
 
     if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
       if (!this._disposed && statusLine) {
