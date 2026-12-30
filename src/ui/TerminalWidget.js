@@ -1,27 +1,37 @@
 /**
- * Interactive Developer Shell (~/jason-wu) inside #terminal.
- * Live, useful client-side utilities — zero repeated static page copy:
- *   status --live (on wake), repos, time, ping, env, copy, open, contact, focus, help, clear
- * Includes Up/Down command history and contextual Tab autocomplete.
+ * Interactive Contact Shell (guest@jw7914.com) inside #contact.
+ * Features authentic Unix MOTD (live env + live ping), interactive inline
+ * `send` email composer powered by @emailjs/browser, live GitHub repos,
+ * timezone sync, clipboard & profile actions, history, and Tab autocomplete.
  */
 
+import emailjs from "@emailjs/browser";
 import { escapeHtml } from "./sections.js";
 
+const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const COMMAND_LIST = [
+  "send",
+  "links",
+  "socials",
   "help",
   "repos",
   "github",
+  "open",
+  "copy",
+  "focus",
+  "clear",
   "time",
   "ping",
   "env",
   "sysinfo",
-  "copy",
-  "open",
   "contact",
+  "mail",
   "message",
-  "focus",
-  "status",
-  "clear",
 ];
 
 async function copyText(text) {
@@ -162,7 +172,6 @@ export class TerminalWidget {
       portfolioData,
       onNavigateSection,
       onFilterSkills,
-      onFocusContactForm,
       onCommandRun,
     } = {}
   ) {
@@ -170,7 +179,6 @@ export class TerminalWidget {
     this.portfolioData = portfolioData || {};
     this.onNavigateSection = onNavigateSection || null;
     this.onFilterSkills = onFilterSkills || null;
-    this.onFocusContactForm = onFocusContactForm || null;
     this.onCommandRun = onCommandRun || null;
 
     this.history = [];
@@ -179,6 +187,7 @@ export class TerminalWidget {
     this._awake = false;
     this._userInteracted = false;
     this._bootLines = [];
+    this._composer = null;
     this._disposed = false;
     this._wakeTimers = [];
     this._ghCache = null;
@@ -208,7 +217,7 @@ export class TerminalWidget {
           <div class="cli-output" data-terminal-output aria-live="polite"></div>
 
           <form class="cli-prompt-line" data-terminal-form>
-            <label class="cli-prompt" for="cli-input"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></label>
+            <label class="cli-prompt" for="cli-input" data-terminal-prompt><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></label>
             <input
               id="cli-input"
               type="text"
@@ -217,7 +226,7 @@ export class TerminalWidget {
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="help"
+              placeholder="send"
               aria-label="Terminal command input"
             />
           </form>
@@ -229,6 +238,7 @@ export class TerminalWidget {
     this.screenEl = this.mountEl.querySelector("[data-terminal-screen]");
     this.outputEl = this.mountEl.querySelector("[data-terminal-output]");
     this.formEl = this.mountEl.querySelector("[data-terminal-form]");
+    this.promptEl = this.mountEl.querySelector("[data-terminal-prompt]");
     this.inputEl = this.mountEl.querySelector("#cli-input");
 
     this.formEl.addEventListener("submit", this._onFormSubmit);
@@ -322,7 +332,7 @@ export class TerminalWidget {
       `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
 
     const hintLine = this._appendHtmlLine(
-      `Type ${cmdWord("help")} for commands.`,
+      `Type ${cmdWord("send")} to message Jason, ${cmdWord("links")} for socials, or ${cmdWord("help")}.`,
       "muted"
     );
 
@@ -416,13 +426,36 @@ export class TerminalWidget {
   }
 
   _handleKeyDown(e) {
+    if (this._composer?.sending) {
+      e.preventDefault();
+      return;
+    }
+
+    if (
+      this._composer &&
+      (e.key === "Escape" || (e.ctrlKey && e.key.toLowerCase() === "c"))
+    ) {
+      e.preventDefault();
+      this.inputEl.value = "";
+      this._cancelComposer();
+      return;
+    }
+
     if (e.key === "Enter") {
       e.preventDefault();
       const raw = this.inputEl.value;
       this.inputEl.value = "";
       this.historyIndex = -1;
       this.draftInput = "";
-      this.runCommand(raw);
+      if (this._composer) {
+        this._handleComposerInput(raw);
+      } else {
+        this.runCommand(raw);
+      }
+      return;
+    }
+
+    if (this._composer) {
       return;
     }
 
@@ -509,6 +542,163 @@ export class TerminalWidget {
     }
   }
 
+  _setNormalPrompt() {
+    if (this.promptEl) {
+      this.promptEl.innerHTML = `<span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span>`;
+    }
+    if (this.inputEl) {
+      this.inputEl.disabled = false;
+      this.inputEl.placeholder = "send";
+    }
+  }
+
+  _setComposerPrompt(label, placeholder) {
+    if (this.promptEl) {
+      this.promptEl.innerHTML = `<span class="cli-prompt-step">${escapeHtml(label)}</span>`;
+    }
+    if (this.inputEl) {
+      this.inputEl.placeholder = placeholder;
+      this.inputEl.focus();
+    }
+    this._scrollToBottom();
+  }
+
+  _startComposer() {
+    this._composer = {
+      step: "name",
+      data: { name: "", email: "", message: "" },
+      sending: false,
+    };
+    this._appendLine(
+      "Starting message to Jason Wu (type 'cancel' or press Esc to abort)",
+      "muted"
+    );
+    this._setComposerPrompt("  name:", "Your name");
+  }
+
+  _cancelComposer() {
+    if (!this._composer) return;
+    this._composer = null;
+    this._appendLine("  cancelled.", "muted");
+    this._setNormalPrompt();
+    this.inputEl?.focus();
+  }
+
+  _handleComposerInput(rawInput) {
+    const comp = this._composer;
+    if (!comp || comp.sending) return;
+
+    const val = String(rawInput || "").trim();
+    if (val.toLowerCase() === "cancel" || val === ":q") {
+      this._cancelComposer();
+      return;
+    }
+
+    if (comp.step === "name") {
+      if (!val) {
+        this._appendLine("  name cannot be empty.", "error");
+        return;
+      }
+      this._appendLine(`  name: ${val}`, "cmd");
+      comp.data.name = val;
+      comp.step = "email";
+      this._setComposerPrompt("  email:", "you@example.com");
+      return;
+    }
+
+    if (comp.step === "email") {
+      this._appendLine(`  email: ${val}`, "cmd");
+      if (!EMAIL_RE.test(val)) {
+        this._appendLine("  invalid email address — try e.g. you@example.com", "error");
+        return;
+      }
+      comp.data.email = val;
+      comp.step = "message";
+      this._setComposerPrompt("  message:", "Write your message...");
+      return;
+    }
+
+    if (comp.step === "message") {
+      if (!val) {
+        this._appendLine("  message cannot be empty.", "error");
+        return;
+      }
+      this._appendLine(`  message: ${val}`, "cmd");
+      comp.data.message = val;
+      comp.step = "confirm";
+      this._setComposerPrompt("  send message? [Y/n]:", "Y/n");
+      return;
+    }
+
+    if (comp.step === "confirm") {
+      const lower = val.toLowerCase();
+      if (lower === "" || lower === "y" || lower === "yes") {
+        this._appendLine("  send message? [Y/n]: y", "cmd");
+        this._transmitEmail();
+        return;
+      }
+      if (lower === "n" || lower === "no") {
+        this._appendLine("  send message? [Y/n]: n", "cmd");
+        this._cancelComposer();
+        return;
+      }
+      this._appendLine("  please enter y to send or n to cancel.", "error");
+    }
+  }
+
+  async _transmitEmail() {
+    const comp = this._composer;
+    if (!comp) return;
+    comp.sending = true;
+    if (this.inputEl) this.inputEl.disabled = true;
+
+    const statusLine = this._appendLine("  transmitting via emailjs ...", "muted");
+
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      if (!this._disposed && statusLine) {
+        statusLine.className = "term-line term-line--error";
+        statusLine.textContent =
+          "  ✗ Email delivery isn't configured locally — try 'open linkedin' or 'open github'.";
+      }
+      this._composer = null;
+      this._setNormalPrompt();
+      this.inputEl?.focus();
+      return;
+    }
+
+    try {
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        {
+          name: comp.data.name,
+          email: comp.data.email,
+          Message: comp.data.message,
+        },
+        EMAILJS_PUBLIC_KEY
+      );
+      if (this._disposed) return;
+      if (statusLine && statusLine.isConnected) {
+        statusLine.className = "term-line term-line--accent";
+        statusLine.textContent = "  ✓ Message sent! Thanks for reaching out.";
+      }
+      this.onCommandRun?.("send");
+    } catch {
+      if (this._disposed) return;
+      if (statusLine && statusLine.isConnected) {
+        statusLine.className = "term-line term-line--error";
+        statusLine.textContent = "  ✗ Failed to send message. Please try again.";
+      }
+    } finally {
+      if (!this._disposed) {
+        this._composer = null;
+        this._setNormalPrompt();
+        this.inputEl?.focus();
+        this._scrollToBottom();
+      }
+    }
+  }
+
   runCommand(rawInput) {
     this._userInteracted = true;
     if (!this._awake) {
@@ -530,6 +720,16 @@ export class TerminalWidget {
     this.onCommandRun?.(cmd);
 
     switch (cmd) {
+      case "send":
+      case "contact":
+      case "mail":
+      case "message":
+        this._startComposer();
+        break;
+      case "links":
+      case "socials":
+        this._cmdLinks();
+        break;
       case "help":
       case "?":
         this._cmdHelp();
@@ -557,37 +757,51 @@ export class TerminalWidget {
       case "open":
         this._cmdOpen(args);
         break;
-      case "contact":
-      case "message":
-        this._cmdContact();
-        break;
       case "focus":
         this._cmdFocus(args);
         break;
       case "clear":
       case "cls":
+        this._composer = null;
+        this._setNormalPrompt();
         this.renderDefaultView();
         break;
       default:
         this._appendLine(
-          `command not found: ${cmd}. Type 'help' to see live utilities.`,
+          `command not found: ${cmd}. Type 'send' to message Jason or 'help' for commands.`,
           "error"
         );
         break;
     }
   }
 
+  _cmdLinks() {
+    const p = this.portfolioData.PROFILE || {};
+    const ghUrl = p.githubUrl || "https://github.com/jw7914";
+    const liUrl = p.linkedinUrl || "https://www.linkedin.com/in/jw7914/";
+    this._appendLine("Profiles & links:", "system");
+    this._appendHtmlLine(
+      `  GitHub    <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`
+    );
+    this._appendHtmlLine(
+      `  LinkedIn  <a class="term-link" href="${escapeHtml(liUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(liUrl)}</a>`
+    );
+    this._appendLine("  tip: open github | copy linkedin", "muted");
+  }
+
   _cmdHelp() {
     this._appendLine("Available commands:", "system");
     const rows = [
-      ["repos", "repos", "Fetch 5 most recently updated GitHub repos"],
-      ["copy github", "copy <github|linkedin|url>", "Copy link directly to clipboard"],
-      ["open github", "open <github|linkedin>", "Open profile in a new tab"],
-      ["focus languages", "focus <all|languages|frameworks|databases|tools>", "Filter 3D skills orbit"],
-      ["clear", "clear", "Reset terminal to live diagnostics view"],
+      ["send", "send", "Compose and send an email to Jason"],
+      ["links", "links", "View GitHub & LinkedIn links"],
+      ["repos", "repos", "Recent GitHub repositories"],
+      ["open github", "open <github|linkedin>", "Open profile in new tab"],
+      ["copy github", "copy <github|linkedin>", "Copy profile URL"],
+      ["focus languages", "focus <category>", "Filter 3D skills orbit"],
+      ["clear", "clear", "Reset to login banner"],
     ];
     rows.forEach(([runCmd, label, desc]) => {
-      const padded = label.padEnd(48);
+      const padded = label.padEnd(28);
       const trailingSpaces = padded.slice(label.length);
       this._appendHtmlLine(
         `  <button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(runCmd)}">${escapeHtml(label)}</button>${escapeHtml(trailingSpaces)}<span class="term-help-desc">${escapeHtml(desc)}</span>`
@@ -751,11 +965,6 @@ export class TerminalWidget {
       `Opened → <a class="term-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`,
       "accent"
     );
-  }
-
-  _cmdContact() {
-    this._appendLine("Jumping to Get in Touch and focusing message form...", "accent");
-    this.onFocusContactForm?.();
   }
 
   _cmdFocus(args) {

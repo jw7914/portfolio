@@ -18,7 +18,6 @@ export const NAV_SECTIONS = [
   { id: "about", label: "About" },
   { id: "experience", label: "Experience" },
   { id: "skills", label: "Skills" },
-  { id: "terminal", label: "Terminal" },
   { id: "contact", label: "Contact" },
 ];
 
@@ -26,23 +25,16 @@ export const ALL_SECTION_IDS = [
   "about",
   "experience",
   "skills",
-  "terminal",
   "contact",
 ];
 
 const ICONS = {
-  github: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>`,
-  linkedin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>`,
-  globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
-  external: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>`,
-  copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   reset: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
   briefcase: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
   database: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`,
   cpu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>`,
   graduationCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
   googleG: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>`,
-  send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
 };
 
 const ROLE_ICON_MAP = {
@@ -281,48 +273,15 @@ export function renderSkillsSection(portfolioData, activeFilter = "all") {
   `;
 }
 
-function normalizeContactChannels(portfolioData) {
-  const profile = portfolioData?.PROFILE || {};
-  const raw = portfolioData?.CONTACT_INFO?.channels;
-  if (Array.isArray(raw) && raw.length) {
-    return raw
-      .filter((ch) => ch.id !== "portfolio")
-      .map((ch) => ({
-        id: ch.id || "link",
-        label: ch.label || "Link",
-        handle: ch.handle || ch.value || ch.href,
-        url: ch.href || ch.value || "",
-        icon: ch.id === "github" ? "github" : ch.id === "linkedin" ? "linkedin" : "globe",
-      }));
-  }
-
-  return [
-    {
-      id: "github",
-      label: "GitHub",
-      handle: "github.com/jw7914",
-      url: profile.githubUrl || "https://github.com/jw7914",
-      icon: "github",
-    },
-    {
-      id: "linkedin",
-      label: "LinkedIn",
-      handle: "linkedin.com/in/jw7914",
-      url: profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
-      icon: "linkedin",
-    },
-  ];
-}
-
-export function renderTerminalSection() {
+export function renderContactSection() {
   return `
-    <section id="terminal" class="page-section terminal-section" aria-labelledby="terminal-heading" data-terminal-section>
+    <section id="contact" class="page-section terminal-section" aria-labelledby="contact-heading" data-terminal-section>
       <div class="terminal-sticky-viewport">
         <div class="site-container terminal-viewport-inner">
           <div class="section-header terminal-header">
-            <h2 id="terminal-heading" class="section-title">Terminal</h2>
+            <h2 id="contact-heading" class="section-title">Get in Touch</h2>
             <p class="section-subtitle">
-              Live GitHub repos, timezone sync, latency checks, and quick actions.
+              Send a message or browse links through the shell — type 'send', 'links', or 'help'.
             </p>
           </div>
 
@@ -363,132 +322,6 @@ export function renderTerminalSection() {
             <span class="terminal-scrub-hint">Scroll to materialize</span>
             <div class="terminal-scrub-track">
               <div class="terminal-scrub-fill"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  `;
-}
-
-export function renderContactSection(portfolioData) {
-  const profile = portfolioData?.PROFILE || {};
-  const contactInfo = portfolioData?.CONTACT_INFO || {};
-  const channels = normalizeContactChannels(portfolioData);
-
-  return `
-    <section id="contact" class="page-section" aria-labelledby="contact-heading">
-      <div class="site-container">
-        <div class="section-header">
-          <h2 id="contact-heading" class="section-title">Get in Touch</h2>
-          <p class="section-subtitle">
-            ${escapeHtml(contactInfo.note || "Feel free to reach out to me with any inquiries or just to say hello!")}
-          </p>
-        </div>
-
-        <div class="contact-grid">
-          <div class="contact-form-col">
-            <div class="contact-form-card">
-              <form class="contact-form" data-contact-form>
-                <div class="contact-form-row">
-                  <div class="form-field">
-                    <label class="form-label" for="name">Name</label>
-                    <input
-                      id="name"
-                      name="name"
-                      type="text"
-                      class="form-input"
-                      placeholder="Your Name"
-                      autocomplete="name"
-                      required
-                    />
-                  </div>
-
-                  <div class="form-field">
-                    <label class="form-label" for="email">Email</label>
-                    <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      class="form-input"
-                      placeholder="you@example.com"
-                      autocomplete="email"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div class="form-field">
-                  <label class="form-label" for="Message">Message</label>
-                  <textarea
-                    id="Message"
-                    name="Message"
-                    rows="5"
-                    class="form-textarea"
-                    placeholder="Your Message"
-                    required
-                  ></textarea>
-                </div>
-
-                <button type="submit" class="btn btn--primary contact-submit-btn" data-contact-submit>
-                  <span class="contact-submit-icon" data-contact-submit-icon>${ICONS.send}</span>
-                  <span data-contact-submit-label>Send Message</span>
-                </button>
-
-                <div class="contact-status-slot" aria-live="polite" data-contact-status></div>
-              </form>
-            </div>
-          </div>
-
-          <div class="contact-channels-col">
-            <div class="contact-cards">
-              ${channels
-                .map(
-                  (ch) => `
-                <div class="contact-card">
-                  <a
-                    class="contact-card-main"
-                    href="${escapeHtml(ch.url)}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span class="contact-icon-wrap">${ICONS[ch.icon] || ICONS.globe}</span>
-                    <span class="contact-card-text">
-                      <span class="contact-card-label">${escapeHtml(ch.label)}</span>
-                      <span class="contact-card-handle">${escapeHtml(ch.handle)}</span>
-                    </span>
-                  </a>
-
-                  <div class="contact-card-actions">
-                    <button
-                      type="button"
-                      class="contact-btn"
-                      data-copy-value="${escapeHtml(ch.url)}"
-                      data-copy-label="${escapeHtml(ch.label)}"
-                      title="Copy ${escapeHtml(ch.label)} URL"
-                    >
-                      ${ICONS.copy}
-                      <span>Copy</span>
-                    </button>
-                    <a
-                      class="contact-btn"
-                      href="${escapeHtml(ch.url)}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open ${escapeHtml(ch.label)}"
-                    >
-                      ${ICONS.external}
-                    </a>
-                  </div>
-                </div>
-              `
-                )
-                .join("")}
-            </div>
-
-            <div class="contact-location-row">
-              <span>Location</span>
-              <strong>${escapeHtml(contactInfo.location || profile.location || "San Francisco Bay Area")}</strong>
             </div>
           </div>
         </div>

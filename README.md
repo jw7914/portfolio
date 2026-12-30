@@ -9,8 +9,7 @@ Personal portfolio for Jason Wu (Software Engineer at Google, San Francisco Bay 
 - **Scroll-Morphing Navigation**: Full-width header at the top of the page that transitions smoothly into a floating frosted-glass pill navbar on scroll, with active section scroll-spy.
 - **Sticky Experience Timeline**: Scroll-driven vertical progress indicator with sticky date markers across engineering roles.
 - **Interactive 3D Skills Orbit**: Full-bleed Three.js constellation displaying 19 Devicon badges across 4 color-coded orbital rings (Languages, Frameworks, Databases, Tools) around a wireframed monochrome `JW` emblem, with drag-to-orbit controls, raycast hover tooltips, and interactive category legend filtering.
-- **Interactive Developer Shell (`#terminal`)**: Standalone terminal section with a scroll-driven 3D wake animation, one-time `whoami` boot sequence, command history, and Tab autocomplete (`help`, `whoami`, `ls`, `cat`, `goto`, `filter`, `links`, `clear`).
-- **Contact Form**: EmailJS-powered contact form alongside direct GitHub and LinkedIn links.
+- **Contact Terminal (`#contact`)**: Pinned scroll-scrubbed 3D optical hologram shell (`guest@jw7914.com`) with an authentic Unix MOTD login banner (live SF time, client diagnostics, HTTP round-trip ping), trailing inline prompt, interactive `send` email composer powered by EmailJS (`@emailjs/browser`), live GitHub repository listing (`repos`), social links (`links`), and quick actions (`open`, `copy`, `focus`, `clear`, `help`).
 
 ## Tech Stack
 
@@ -40,9 +39,9 @@ Personal portfolio for Jason Wu (Software Engineer at Google, San Francisco Bay 
     ├── styles/
     │   └── main.css             # Theme variables, layout, scroll animations, and responsive styles
     └── ui/
-        ├── PageApp.js           # Page controller, scroll-spy, timeline beam, 3D terminal wake, EmailJS
-        ├── sections.js          # Semantic section templates (Hero, Experience, Skills, Terminal, Contact)
-        └── TerminalWidget.js    # Interactive shell parser, history, autocomplete, and wake sequence
+        ├── PageApp.js           # Page controller, scroll-spy, timeline beam, and 3D contact terminal scrub
+        ├── sections.js          # Semantic section templates (Hero, Experience, Skills, Contact Terminal)
+        └── TerminalWidget.js    # Interactive Unix shell, EmailJS send composer, live MOTD, history, and autocomplete
 ```
 
 ## Local Development
