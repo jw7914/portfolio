@@ -1,6 +1,5 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DEFAULT_FROM = "Jason Wu Portfolio <onboarding@resend.dev>";
-const DEFAULT_TO = "jw7914+contact@nyu.edu";
+const DEFAULT_FROM = "Portfolio Contact <onboarding@resend.dev>";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -85,13 +84,13 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Message must be between 1 and 5000 characters." });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const toEmail = process.env.CONTACT_TO_EMAIL?.trim();
+  if (!apiKey || !toEmail) {
     return res.status(503).json({ error: "Contact delivery is not configured yet." });
   }
 
-  const from = process.env.RESEND_FROM || DEFAULT_FROM;
-  const to = process.env.CONTACT_TO_EMAIL || DEFAULT_TO;
+  const from = process.env.RESEND_FROM?.trim() || DEFAULT_FROM;
   const safeSubjectName = name.replace(/[\r\n]+/g, " ");
 
   const textBody = [
@@ -121,7 +120,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         from,
-        to: [to],
+        to: [toEmail],
         reply_to: email,
         subject: `[jw7914.com] Message from ${safeSubjectName}`,
         text: textBody,
