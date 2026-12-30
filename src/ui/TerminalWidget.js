@@ -185,6 +185,7 @@ export class TerminalWidget {
     this._ghPromise = null;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
+    this._onFormSubmit = (e) => e.preventDefault();
     this._onContainerClick = this._handleContainerClick.bind(this);
     this._onInputFocus = () => this.wakeUp({ instant: true });
 
@@ -203,28 +204,34 @@ export class TerminalWidget {
           <span class="cli-header-spacer" aria-hidden="true"></span>
         </div>
 
-        <div class="cli-terminal-output" aria-live="polite"></div>
+        <div class="cli-screen" data-terminal-screen>
+          <div class="cli-output" data-terminal-output aria-live="polite"></div>
 
-        <div class="cli-terminal-input-row">
-          <span class="cli-prompt"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></span>
-          <input
-            type="text"
-            class="cli-input"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="help"
-            aria-label="Terminal command input"
-          />
+          <form class="cli-prompt-line" data-terminal-form>
+            <label class="cli-prompt" for="cli-input"><span class="cli-prompt-user">guest@jw7914.com</span>:<span class="cli-prompt-dir">~</span> <span class="cli-prompt-symbol">$</span></label>
+            <input
+              id="cli-input"
+              type="text"
+              class="cli-input"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="help"
+              aria-label="Terminal command input"
+            />
+          </form>
         </div>
       </div>
     `;
 
     this.rootEl = this.mountEl.querySelector(".cli-terminal");
-    this.outputEl = this.mountEl.querySelector(".cli-terminal-output");
-    this.inputEl = this.mountEl.querySelector(".cli-input");
+    this.screenEl = this.mountEl.querySelector("[data-terminal-screen]");
+    this.outputEl = this.mountEl.querySelector("[data-terminal-output]");
+    this.formEl = this.mountEl.querySelector("[data-terminal-form]");
+    this.inputEl = this.mountEl.querySelector("#cli-input");
 
+    this.formEl.addEventListener("submit", this._onFormSubmit);
     this.inputEl.addEventListener("keydown", this._onKeyDown);
     this.inputEl.addEventListener("focus", this._onInputFocus);
     this.rootEl.addEventListener("click", this._onContainerClick);
@@ -370,6 +377,7 @@ export class TerminalWidget {
       this._bootLines.forEach((el) => {
         if (el) el.style.opacity = "1";
       });
+      if (this.formEl) this.formEl.style.opacity = "1";
       return;
     }
 
@@ -381,6 +389,9 @@ export class TerminalWidget {
     this._bootLines.forEach((el, idx) => {
       if (el) el.style.opacity = reveal(thresholds[idx] ?? 0.65).toFixed(3);
     });
+    if (this.formEl) {
+      this.formEl.style.opacity = reveal(0.68).toFixed(3);
+    }
   }
 
   focus() {
@@ -793,14 +804,15 @@ export class TerminalWidget {
   }
 
   _scrollToBottom() {
-    if (this.outputEl) {
-      this.outputEl.scrollTop = this.outputEl.scrollHeight;
+    if (this.screenEl) {
+      this.screenEl.scrollTop = this.screenEl.scrollHeight;
     }
   }
 
   dispose() {
     this._disposed = true;
     this._clearWakeTimers();
+    this.formEl?.removeEventListener("submit", this._onFormSubmit);
     this.inputEl?.removeEventListener("keydown", this._onKeyDown);
     this.inputEl?.removeEventListener("focus", this._onInputFocus);
     this.rootEl?.removeEventListener("click", this._onContainerClick);
