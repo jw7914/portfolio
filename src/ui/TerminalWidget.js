@@ -29,8 +29,6 @@ const COMMAND_LIST = [
   "id",
   "uname",
   "echo",
-  "time",
-  "ping",
   "env",
   "focus",
   "help",
@@ -195,6 +193,9 @@ export class TerminalWidget {
     this._wakeTimers = [];
     this._ghCache = null;
     this._ghPromise = null;
+    this._motdCache = null;
+    this._pingProbePromise = null;
+    this._latencyLineEl = null;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onFormSubmit = (e) => e.preventDefault();
@@ -417,36 +418,81 @@ export class TerminalWidget {
     return this._ghPromise;
   }
 
+  _ensureMotdCache() {
+    if (!this._motdCache) {
+      const now = new Date();
+      const gpu = probeWebGLInfo();
+      const sfClock = formatClock(now, "America/Los_Angeles");
+      const offsetText = describeOffsetFromSF(now);
+      const origin = window.location.origin;
+
+      this._motdCache = {
+        origin,
+        loginText: `Last login: ${formatLastLogin(now)} on ttys001 — jw7914.com`,
+        hostText: `  host      San Francisco, CA · ${sfClock} (${offsetText})`,
+        clientText: `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer})`,
+        latencyText: `  latency   probing ${origin} ...`,
+        latencyTone: "muted",
+        probed: false,
+      };
+    }
+
+    if (!this._motdCache.probed && !this._pingProbePromise) {
+      const cache = this._motdCache;
+      const probeUrl = `${cache.origin}/logo.svg`;
+      this._pingProbePromise = (async () => {
+        const samples = [];
+        for (let i = 1; i <= 3; i += 1) {
+          const t0 = performance.now();
+          try {
+            const res = await fetch(`${probeUrl}?t=${Date.now()}-${i}`, {
+              method: "HEAD",
+              cache: "no-store",
+            });
+            if (res.ok || res.status < 500) {
+              samples.push(Math.max(0.1, performance.now() - t0));
+            }
+          } catch {
+            // Ignore individual probe failure
+          }
+        }
+        cache.probed = true;
+        if (samples.length) {
+          const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+          const min = Math.min(...samples);
+          const max = Math.max(...samples);
+          cache.latencyTone = "accent";
+          cache.latencyText = `  latency   ${avg.toFixed(1)} ms avg to ${cache.origin} (min ${min.toFixed(1)} / max ${max.toFixed(1)} ms)`;
+        } else {
+          cache.latencyTone = "muted";
+          cache.latencyText = `  latency   live probe unavailable (${cache.origin})`;
+        }
+
+        if (this._disposed) return;
+        const el = this._latencyLineEl;
+        if (el && el.isConnected) {
+          el.className = `term-line term-line--${cache.latencyTone}`;
+          el.textContent = cache.latencyText;
+          this._scrollToBottom();
+        }
+      })();
+    }
+
+    return this._motdCache;
+  }
+
   renderDefaultView() {
     if (!this.outputEl) return;
     this.outputEl.innerHTML = "";
     this._bootLines = [];
 
-    const now = new Date();
-    const gpu = probeWebGLInfo();
-    const sfClock = formatClock(now, "America/Los_Angeles");
-    const offsetText = describeOffsetFromSF(now);
-    const origin = window.location.origin;
+    const cache = this._ensureMotdCache();
 
-    const loginLine = this._appendLine(
-      `Last login: ${formatLastLogin(now)} on ttys001 — jw7914.com`,
-      "muted"
-    );
-
-    const hostLine = this._appendLine(
-      `  host      San Francisco, CA · ${sfClock} (${offsetText})`,
-      "system"
-    );
-
-    const clientLine = this._appendLine(
-      `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer})`,
-      "default"
-    );
-
-    const latencyLine = this._appendLine(
-      `  latency   probing ${origin} ...`,
-      "muted"
-    );
+    const loginLine = this._appendLine(cache.loginText, "muted");
+    const hostLine = this._appendLine(cache.hostText, "system");
+    const clientLine = this._appendLine(cache.clientText, "default");
+    const latencyLine = this._appendLine(cache.latencyText, cache.latencyTone);
+    this._latencyLineEl = latencyLine;
 
     const cmdWord = (c) =>
       `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
@@ -457,38 +503,6 @@ export class TerminalWidget {
     );
 
     this._bootLines = [loginLine, hostLine, clientLine, latencyLine, hintLine];
-
-    // Live non-blocking HTTP HEAD ping updating latencyLine in place
-    const probeUrl = `${origin}/logo.svg`;
-    (async () => {
-      const samples = [];
-      for (let i = 1; i <= 3; i += 1) {
-        const t0 = performance.now();
-        try {
-          const res = await fetch(`${probeUrl}?t=${Date.now()}-${i}`, {
-            method: "HEAD",
-            cache: "no-store",
-          });
-          if (res.ok || res.status < 500) {
-            samples.push(Math.max(0.1, performance.now() - t0));
-          }
-        } catch {
-          // Ignore individual probe failure
-        }
-      }
-      if (this._disposed || !latencyLine || !latencyLine.isConnected) return;
-      if (samples.length) {
-        const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
-        const min = Math.min(...samples);
-        const max = Math.max(...samples);
-        latencyLine.className = "term-line term-line--accent";
-        latencyLine.textContent = `  latency   ${avg.toFixed(1)} ms avg to ${origin} (min ${min.toFixed(1)} / max ${max.toFixed(1)} ms)`;
-      } else {
-        latencyLine.className = "term-line term-line--muted";
-        latencyLine.textContent = `  latency   live probe unavailable (${origin})`;
-      }
-      this._scrollToBottom();
-    })();
   }
 
   wakeUp() {
@@ -976,13 +990,6 @@ export class TerminalWidget {
       case "?":
         this._cmdHelp();
         break;
-      case "time":
-      case "date":
-        this._cmdTime();
-        break;
-      case "ping":
-        this._cmdPing();
-        break;
       case "env":
       case "sysinfo":
         this._cmdEnv();
@@ -1256,8 +1263,6 @@ export class TerminalWidget {
       ["./contact", "./contact", "Send a message to Jason"],
       ["./repos.sh", "./repos.sh", "Fetch recent GitHub repositories"],
       ["copy github.txt", "copy <file>", "Copy file contents or URL (or | pbcopy)"],
-      ["time", "time", "Compare local clock with San Francisco"],
-      ["ping", "ping", "Measure HTTP RTT to jw7914.com"],
       ["env", "env", "Show client runtime telemetry"],
       ["pwd", "pwd", "Print working directory"],
       ["whoami", "whoami", "Print effective user"],
@@ -1307,61 +1312,6 @@ export class TerminalWidget {
         );
       });
     });
-  }
-
-  _cmdTime() {
-    const now = new Date();
-    const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
-    this._appendLine(`  San Francisco  ${formatClock(now, "America/Los_Angeles")}`, "system");
-    this._appendLine(`  New York       ${formatClock(now, "America/New_York")}`, "default");
-    this._appendLine(`  UTC            ${formatClock(now, "UTC")}`, "default");
-    this._appendLine(`  Your Local     ${formatClock(now, localTz)}`, "default");
-    this._appendLine(`  Offset         ${describeOffsetFromSF(now)}`, "accent");
-  }
-
-  _cmdPing() {
-    const origin = window.location.origin;
-    const probeUrl = `${origin}/logo.svg`;
-    const statusLine = this._appendLine(`PING ${origin} ...`, "muted");
-
-    (async () => {
-      const samples = [];
-      for (let i = 1; i <= 3; i += 1) {
-        const t0 = performance.now();
-        try {
-          const res = await fetch(`${probeUrl}?t=${Date.now()}-${i}`, {
-            method: "HEAD",
-            cache: "no-store",
-          });
-          const ms = Math.max(0.1, performance.now() - t0);
-          samples.push(ms);
-          if (!this._disposed) {
-            this._appendLine(
-              `  seq=${i}  status=${res.status}  time=${ms.toFixed(1)} ms`,
-              "default"
-            );
-          }
-        } catch {
-          if (!this._disposed) {
-            this._appendLine(`  seq=${i}  request timed out`, "error");
-          }
-        }
-      }
-
-      if (!this._disposed && samples.length) {
-        const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
-        const min = Math.min(...samples);
-        const max = Math.max(...samples);
-        if (statusLine && statusLine.isConnected) {
-          statusLine.className = "term-line term-line--system";
-          statusLine.textContent = `PING ${origin} (${samples.length}/3 replies):`;
-        }
-        this._appendLine(
-          `  rtt min/avg/max = ${min.toFixed(1)} / ${avg.toFixed(1)} / ${max.toFixed(1)} ms`,
-          "accent"
-        );
-      }
-    })();
   }
 
   _cmdEnv() {
