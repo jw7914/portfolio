@@ -11,7 +11,7 @@ export const PROFILE = {
   bio: "Software Engineer at Google based in the San Francisco Bay Area, focused on backend systems, full-stack web applications, and cybersecurity. B.S. in Computer Science with a minor in Cybersecurity from NYU Tandon School of Engineering.",
   focusAreas: ["Backend Systems", "Full-Stack", "Cybersecurity"],
   githubUrl: "https://github.com/jw7914",
-  linkedinUrl: "https://www.linkedin.com/in/jason-wu-jw7914/",
+  linkedinUrl: "https://www.linkedin.com/in/jw7914/",
   portfolioUrl: "https://jw7914.com",
   logoPath: "/logo.svg",
 };
@@ -56,11 +56,11 @@ export const EXPERIENCES = [
     id: "google-swe",
     date: "June 2026 - Present",
     role: "Software Engineer",
-    company: "Google",
+    company: "Google — YouTube",
     location: "San Francisco Bay Area",
-    tags: ["Software Engineering", "Backend Systems"],
+    tags: ["GenAI", "Video Generation", "Infrastructure", "YouTube"],
     bullets: [
-      "Building and scaling production software systems as a Software Engineer at Google in the San Francisco Bay Area.",
+      "Infra for GenAI video generation on YouTube.",
     ],
   },
   {
@@ -341,9 +341,9 @@ export const CONTACT_INFO = {
     {
       id: "linkedin",
       label: "LinkedIn",
-      handle: "linkedin.com/in/jason-wu-jw7914",
-      value: "https://www.linkedin.com/in/jason-wu-jw7914/",
-      href: "https://www.linkedin.com/in/jason-wu-jw7914/",
+      handle: "linkedin.com/in/jw7914",
+      value: "https://www.linkedin.com/in/jw7914/",
+      href: "https://www.linkedin.com/in/jw7914/",
       description: "Engineering experience, background, and direct messages.",
     },
     {

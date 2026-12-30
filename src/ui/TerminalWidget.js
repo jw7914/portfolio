@@ -413,7 +413,7 @@ export class TerminalWidget {
     const p = this.portfolioData.PROFILE || {};
     const links = [
       { label: "GitHub   ", url: p.githubUrl || "https://github.com/jw7914" },
-      { label: "LinkedIn ", url: p.linkedinUrl || "https://www.linkedin.com/in/jason-wu-jw7914/" },
+      { label: "LinkedIn ", url: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/" },
       { label: "Portfolio", url: p.portfolioUrl || "https://jw7914.com" },
     ];
     links.forEach(({ label, url }) => {

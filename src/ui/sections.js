@@ -92,7 +92,7 @@ export function renderNavbar(portfolioData) {
           </a>
           <a
             class="nav-icon-link"
-            href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jason-wu-jw7914/")}"
+            href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="LinkedIn"
@@ -144,7 +144,7 @@ export function renderHeroSection(portfolioData) {
               <span>GitHub</span>
             </a>
             <a
-              href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jason-wu-jw7914/")}"
+              href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}"
               class="btn btn--ghost"
               target="_blank"
               rel="noopener noreferrer"
@@ -456,8 +456,8 @@ function normalizeContactChannels(portfolioData) {
     {
       id: "linkedin",
       label: "LinkedIn",
-      handle: "linkedin.com/in/jason-wu-jw7914",
-      url: profile.linkedinUrl || "https://www.linkedin.com/in/jason-wu-jw7914/",
+      handle: "linkedin.com/in/jw7914",
+      url: profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
       description: "Engineering experience, background, and messages.",
       icon: "linkedin",
     },
@@ -563,7 +563,7 @@ export function renderFooter(portfolioData) {
         <div class="footer-links">
           <a href="#about" data-nav-section="about">Back to top</a>
           <a href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jason-wu-jw7914/")}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          <a href="${escapeHtml(profile.linkedinUrl || "https://www.linkedin.com/in/jw7914/")}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
           <a href="${escapeHtml(profile.portfolioUrl || "https://jw7914.com")}" target="_blank" rel="noopener noreferrer">jw7914.com</a>
         </div>
       </div>
