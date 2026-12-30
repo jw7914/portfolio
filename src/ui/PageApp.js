@@ -1,8 +1,7 @@
 /**
  * PageApp — Minimal Software Engineer Portfolio Controller
- * - Pure 2D Hero + Focus Areas
+ * - Pure 2D Hero
  * - Scroll-driven Sticky-Date Experience Timeline (faithful to timeline.jsx)
- * - Pure 2D Filterable Projects Grid
  * - Single 3D Mount (#skills-3d-canvas) for the Orbiting Skills Constellation
  * - Contact Cards + Embedded Developer Shell
  */
@@ -14,8 +13,6 @@ import {
   renderFooter,
   renderHeroSection,
   renderNavbar,
-  renderProjectCardsMarkup,
-  renderProjectsSection,
   renderSkillsSection,
 } from "./sections.js";
 import { TerminalWidget } from "./TerminalWidget.js";
@@ -65,7 +62,6 @@ export class PageApp {
 
     this.state = {
       activeSection: "about",
-      projectFilter: "all",
       skillFilter: "all",
     };
 
@@ -93,7 +89,6 @@ export class PageApp {
       <main id="main-content">
         ${renderHeroSection(this.portfolioData)}
         ${renderExperienceSection(this.portfolioData)}
-        ${renderProjectsSection(this.portfolioData, this.state.projectFilter)}
         ${renderSkillsSection(this.portfolioData, this.state.skillFilter)}
         ${renderContactSection(this.portfolioData)}
       </main>
@@ -109,7 +104,6 @@ export class PageApp {
     this.skillsTooltipDotEl = this.rootEl.querySelector("[data-skills-tooltip-dot]");
     this.skillsTooltipNameEl = this.rootEl.querySelector("[data-skills-tooltip-name]");
     this.skillsTooltipCatEl = this.rootEl.querySelector("[data-skills-tooltip-cat]");
-    this.projectsGridHostEl = this.rootEl.querySelector("[data-projects-grid-host]");
     this.terminalMountEl = this.rootEl.querySelector("[data-terminal-mount]");
     this.toastEl = this.rootEl.querySelector("[data-page-toast]");
     this.navLinks = Array.from(this.rootEl.querySelectorAll(".nav-link[data-nav-section]"));
@@ -280,12 +274,6 @@ export class PageApp {
       return;
     }
 
-    const projectFilterBtn = e.target.closest("[data-project-filter]");
-    if (projectFilterBtn) {
-      this._setProjectFilter(projectFilterBtn.dataset.projectFilter);
-      return;
-    }
-
     const skillFilterBtn = e.target.closest("[data-skill-filter]");
     if (skillFilterBtn) {
       const clicked = skillFilterBtn.dataset.skillFilter;
@@ -318,24 +306,8 @@ export class PageApp {
     }
   }
 
-  _setProjectFilter(category) {
-    if (!category) return;
-    this.state.projectFilter = category;
-
-    const tabs = this.rootEl.querySelectorAll("[data-project-filter]");
-    tabs.forEach((tab) => {
-      const active = tab.dataset.projectFilter === category;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", String(active));
-    });
-
-    if (this.projectsGridHostEl) {
-      this.projectsGridHostEl.innerHTML = renderProjectCardsMarkup(this.portfolioData, category);
-    }
-  }
-
   /* ========================================================================
-     Public Contract Methods (per #36)
+     Public Contract Methods
      ======================================================================== */
 
   getMountNodes() {

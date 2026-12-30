@@ -1,7 +1,7 @@
 /**
  * Modular, XSS-safe 2D section renderers for Jason Wu's Software Engineer Portfolio.
- * Features: Pure 2D Hero + Focus Areas, faithful scroll-animated Sticky Timeline,
- * pure 2D filterable Projects grid, sole 3D orbiting Skills constellation + 2D grid,
+ * Features: Pure 2D Hero, faithful scroll-animated Sticky Timeline,
+ * borderless full-section 3D orbiting Skills constellation,
  * and Get in Touch + neutral developer shell.
  */
 
@@ -17,7 +17,6 @@ export function escapeHtml(value) {
 export const NAV_SECTIONS = [
   { id: "about", label: "About" },
   { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
   { id: "skills", label: "Skills" },
   { id: "contact", label: "Contact" },
 ];
@@ -25,7 +24,6 @@ export const NAV_SECTIONS = [
 export const ALL_SECTION_IDS = [
   "about",
   "experience",
-  "projects",
   "skills",
   "contact",
 ];
@@ -127,12 +125,12 @@ export function renderHeroSection(portfolioData) {
           <p class="hero-bio">${escapeHtml(profile.bio || "")}</p>
 
           <div class="hero-cta-row">
-            <a href="#projects" class="btn btn--primary" data-nav-section="projects">
-              <span>View Projects</span>
+            <a href="#experience" class="btn btn--primary" data-nav-section="experience">
+              <span>Experience</span>
               ${ICONS.arrowRight}
             </a>
-            <a href="#experience" class="btn" data-nav-section="experience">
-              <span>Experience</span>
+            <a href="#skills" class="btn" data-nav-section="skills">
+              <span>Skills</span>
             </a>
             <a
               href="${escapeHtml(profile.githubUrl || "https://github.com/jw7914")}"
@@ -232,109 +230,6 @@ export function renderExperienceSection(portfolioData) {
           <div class="timeline-track" data-timeline-track aria-hidden="true">
             <div class="timeline-progress" data-timeline-progress></div>
           </div>
-        </div>
-      </div>
-    </section>
-  `;
-}
-
-export function renderProjectCardsMarkup(portfolioData, activeCategory = "all") {
-  const projects = Array.isArray(portfolioData?.PROJECTS) ? portfolioData.PROJECTS : [];
-  const filtered =
-    activeCategory === "all"
-      ? projects
-      : projects.filter((p) => (p.categoryLabel || p.category) === activeCategory);
-
-  return filtered
-    .map((proj) => {
-      const tags = Array.isArray(proj.tags) ? proj.tags : [];
-      return `
-        <article class="project-card" data-project-id="${escapeHtml(proj.id)}">
-          <div class="project-card-body">
-            <div class="project-card-top">
-              <h3 class="project-card-title">${escapeHtml(proj.title)}</h3>
-              <span class="project-cat-pill">${escapeHtml(proj.categoryLabel || proj.category || "Project")}</span>
-            </div>
-
-            <p class="project-card-desc">${escapeHtml(proj.summary || proj.description || "")}</p>
-
-            ${
-              tags.length
-                ? `<div class="tech-tags">${tags
-                    .map((t) => `<span class="tech-tag">${escapeHtml(t)}</span>`)
-                    .join("")}</div>`
-                : ""
-            }
-          </div>
-
-          <div class="project-card-footer">
-            ${
-              proj.link
-                ? `<a
-                    class="project-link-btn"
-                    href="${escapeHtml(proj.link)}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    ${proj.linkType === "live" ? ICONS.globe : ICONS.github}
-                    <span>${escapeHtml(proj.linkLabel || (proj.linkType === "live" ? "Visit Live App" : "View on GitHub"))}</span>
-                    ${ICONS.external}
-                  </a>`
-                : ""
-            }
-          </div>
-        </article>
-      `;
-    })
-    .join("");
-}
-
-export function renderProjectsSection(portfolioData, activeCategory = "all") {
-  const projects = Array.isArray(portfolioData?.PROJECTS) ? portfolioData.PROJECTS : [];
-  const categoryLabels = Array.from(
-    new Set(projects.map((p) => p.categoryLabel || p.category).filter(Boolean))
-  );
-
-  const tabs = [
-    { id: "all", label: "All", count: projects.length },
-    ...categoryLabels.map((label) => ({
-      id: label,
-      label,
-      count: projects.filter((p) => (p.categoryLabel || p.category) === label).length,
-    })),
-  ];
-
-  return `
-    <section id="projects" class="page-section" aria-labelledby="projects-heading">
-      <div class="site-container">
-        <div class="section-header">
-          <h2 id="projects-heading" class="section-title">Projects</h2>
-          <p class="section-subtitle">
-            Full-stack web applications, post-quantum cryptography implementations, and relational database systems.
-          </p>
-        </div>
-
-        <div class="filter-tabs" role="tablist" aria-label="Filter projects by category">
-          ${tabs
-            .map(
-              (tab) => `
-            <button
-              type="button"
-              role="tab"
-              class="filter-tab ${activeCategory === tab.id ? "is-active" : ""}"
-              aria-selected="${activeCategory === tab.id ? "true" : "false"}"
-              data-project-filter="${escapeHtml(tab.id)}"
-            >
-              <span>${escapeHtml(tab.label)}</span>
-              <span class="filter-tab-count">${tab.count}</span>
-            </button>
-          `
-            )
-            .join("")}
-        </div>
-
-        <div class="projects-grid" data-projects-grid-host>
-          ${renderProjectCardsMarkup(portfolioData, activeCategory)}
         </div>
       </div>
     </section>

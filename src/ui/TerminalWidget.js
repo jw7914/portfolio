@@ -1,7 +1,7 @@
 /**
  * Understated Developer Shell (~/jason-wu) embedded inside #contact.
- * Supports: help, whoami, ls [projects|experience|skills], cat <id>,
- * goto <about|experience|projects|skills|contact>,
+ * Supports: help, whoami, ls [experience|skills], cat <experience-id|profile>,
+ * goto <about|experience|skills|contact>,
  * filter <all|languages|frameworks|databases|tools>, links, clear.
  * Includes Up/Down command history and contextual Tab autocomplete.
  */
@@ -25,8 +25,6 @@ const SECTION_ALIASES = {
   home: "about",
   experience: "experience",
   exp: "experience",
-  projects: "projects",
-  proj: "projects",
   skills: "skills",
   stack: "skills",
   contact: "contact",
@@ -35,7 +33,6 @@ const SECTION_ALIASES = {
 const CANONICAL_SECTIONS = [
   "about",
   "experience",
-  "projects",
   "skills",
   "contact",
 ];
@@ -77,7 +74,7 @@ export class TerminalWidget {
           </div>
           <div class="cli-quick-pills">
             <button type="button" class="cli-quick-pill" data-cli-run="whoami">whoami</button>
-            <button type="button" class="cli-quick-pill" data-cli-run="ls projects">ls projects</button>
+            <button type="button" class="cli-quick-pill" data-cli-run="ls experience">ls experience</button>
             <button type="button" class="cli-quick-pill" data-cli-run="help">help</button>
           </div>
         </div>
@@ -174,7 +171,6 @@ export class TerminalWidget {
   }
 
   _getAutocompleteCandidates(tokens, endsWithSpace) {
-    const projectIds = (this.portfolioData.PROJECTS || []).map((p) => p.id);
     const expIds = (this.portfolioData.EXPERIENCES || []).map((x) => x.id);
     const skillGroups = ["all", ...(this.portfolioData.SKILL_GROUPS || []).map((g) => g.id)];
 
@@ -190,13 +186,13 @@ export class TerminalWidget {
       return { prefix: arg, pool: CANONICAL_SECTIONS, base };
     }
     if (cmd === "ls") {
-      return { prefix: arg, pool: ["projects", "experience", "skills"], base };
+      return { prefix: arg, pool: ["experience", "skills"], base };
     }
     if (cmd === "filter") {
       return { prefix: arg, pool: skillGroups, base };
     }
     if (cmd === "cat") {
-      return { prefix: arg, pool: [...projectIds, ...expIds, "profile"], base };
+      return { prefix: arg, pool: [...expIds, "profile"], base };
     }
     return { prefix: arg, pool: [], base };
   }
@@ -281,9 +277,9 @@ export class TerminalWidget {
     const lines = [
       "Available commands:",
       "  whoami                               Show profile and education",
-      "  ls [projects|experience|skills]      List sections or entries",
-      "  cat <id>                             Print project or experience details",
-      "  goto <section>                       Scroll to about|experience|projects|skills|contact",
+      "  ls [experience|skills]               List sections or entries",
+      "  cat <experience-id|profile>          Print role or profile details",
+      "  goto <section>                       Scroll to about|experience|skills|contact",
       "  filter <all|languages|frameworks|databases|tools>  Filter 3D skills orbit",
       "  links                                Show GitHub, LinkedIn, and jw7914.com URLs",
       "  clear                                Clear terminal output",
@@ -306,16 +302,7 @@ export class TerminalWidget {
     const target = (args[0] || "").toLowerCase();
     if (!target) {
       this._appendLine(CANONICAL_SECTIONS.map((s) => `${s}/`).join("   "), "system");
-      this._appendLine("Try: 'ls projects', 'ls experience', or 'ls skills'.", "muted");
-      return;
-    }
-
-    if (target === "projects" || target === "proj") {
-      (this.portfolioData.PROJECTS || []).forEach((p) => {
-        const tags = (p.tags || []).slice(0, 3).join(", ");
-        this._appendLine(`  ${p.id.padEnd(20)} [${p.categoryLabel}]  ${tags}`, "default");
-      });
-      this._appendLine("Run 'cat <project-id>' for full description and link.", "muted");
+      this._appendLine("Try: 'ls experience' or 'ls skills'.", "muted");
       return;
     }
 
@@ -349,29 +336,12 @@ export class TerminalWidget {
   _cmdCat(args) {
     const query = (args[0] || "").toLowerCase();
     if (!query) {
-      this._appendLine("Usage: cat <project-id|experience-id|profile>", "error");
+      this._appendLine("Usage: cat <experience-id|profile>", "error");
       return;
     }
 
     if (query === "profile" || query === "about") {
       this._cmdWhoami();
-      return;
-    }
-
-    const proj = (this.portfolioData.PROJECTS || []).find(
-      (p) =>
-        p.id.toLowerCase() === query ||
-        (p.shortTitle && p.shortTitle.toLowerCase() === query)
-    );
-    if (proj) {
-      this._appendLine(`${proj.title} [${proj.categoryLabel}]`, "system");
-      this._appendLine(proj.description || proj.summary || "", "default");
-      this._appendLine(`Stack: ${(proj.tags || []).join(" · ")}`, "muted");
-      if (proj.link) {
-        this._appendHtmlLine(
-          `Link:  <a class="term-link" href="${escapeHtml(proj.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(proj.link)}</a>`
-        );
-      }
       return;
     }
 
@@ -383,7 +353,7 @@ export class TerminalWidget {
       return;
     }
 
-    this._appendLine(`cat: ${query}: Not found. Run 'ls projects' or 'ls experience'.`, "error");
+    this._appendLine(`cat: ${query}: Not found. Run 'ls experience'.`, "error");
   }
 
   _cmdGoto(args) {
