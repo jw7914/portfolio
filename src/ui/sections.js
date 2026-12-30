@@ -321,7 +321,7 @@ export function renderTerminalSection() {
         <div class="section-header">
           <h2 id="terminal-heading" class="section-title">Terminal</h2>
           <p class="section-subtitle">
-            Interactive developer shell — scroll to wake, type 'help' to explore.
+            Live GitHub repos, timezone sync, latency checks, and quick actions.
           </p>
         </div>
 
@@ -329,6 +329,28 @@ export function renderTerminalSection() {
           <div class="terminal-3d-shell" data-terminal-3d>
             <div class="terminal-bezel-glow" aria-hidden="true"></div>
             <div class="terminal-mount-host" data-terminal-mount></div>
+            <div class="terminal-bottom-catchlight" aria-hidden="true"></div>
+          </div>
+
+          <div class="terminal-projection-beam" aria-hidden="true">
+            <div class="terminal-beam-cone"></div>
+            <div class="terminal-beam-core"></div>
+            <svg class="terminal-beam-rays" viewBox="0 0 1000 120" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="terminalBeamRayGrad" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.42" />
+                  <stop offset="45%" stop-color="#93c5fd" stop-opacity="0.16" />
+                  <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <line x1="400" y1="120" x2="80" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+              <line x1="600" y1="120" x2="920" y2="0" stroke="url(#terminalBeamRayGrad)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+            </svg>
+          </div>
+
+          <div class="terminal-projector-base" aria-hidden="true">
+            <div class="terminal-projector-lens"></div>
+            <div class="terminal-projector-pool"></div>
           </div>
         </div>
       </div>

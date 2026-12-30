@@ -1,9 +1,7 @@
 /**
- * Understated Developer Shell (~/jason-wu) inside #terminal.
- * Supports scroll-driven wakeUp() boot sequence + interactive commands:
- * help, whoami, ls [experience|skills], cat <experience-id|profile>,
- * goto <about|experience|skills|terminal|contact>,
- * filter <all|languages|frameworks|databases|tools>, links, clear.
+ * Interactive Developer Shell (~/jason-wu) inside #terminal.
+ * Live, useful client-side utilities — zero repeated static page copy:
+ *   status --live (on wake), repos, time, ping, env, copy, open, contact, focus, help, clear
  * Includes Up/Down command history and contextual Tab autocomplete.
  */
 
@@ -11,36 +9,134 @@ import { escapeHtml } from "./sections.js";
 
 const COMMAND_LIST = [
   "help",
-  "whoami",
-  "ls",
-  "cat",
-  "goto",
-  "cd",
-  "filter",
-  "links",
+  "repos",
+  "github",
+  "time",
+  "ping",
+  "env",
+  "sysinfo",
+  "copy",
+  "open",
+  "contact",
+  "message",
+  "focus",
+  "status",
   "clear",
 ];
 
-const SECTION_ALIASES = {
-  about: "about",
-  home: "about",
-  experience: "experience",
-  exp: "experience",
-  skills: "skills",
-  stack: "skills",
-  terminal: "terminal",
-  cli: "terminal",
-  shell: "terminal",
-  contact: "contact",
-};
+async function copyText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
-const CANONICAL_SECTIONS = [
-  "about",
-  "experience",
-  "skills",
-  "terminal",
-  "contact",
-];
+function formatClock(date, timeZone) {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "short",
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString();
+  }
+}
+
+function getTimeZoneOffsetMinutes(date, timeZone) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const asUtc = Date.UTC(
+      Number(map.year),
+      Number(map.month) - 1,
+      Number(map.day),
+      Number(map.hour),
+      Number(map.minute),
+      Number(map.second)
+    );
+    return Math.round((asUtc - date.getTime()) / 60000);
+  } catch {
+    return 0;
+  }
+}
+
+function describeOffsetFromSF(date) {
+  const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
+  const sfOffset = getTimeZoneOffsetMinutes(date, "America/Los_Angeles");
+  const localOffset = -date.getTimezoneOffset();
+  const diffHours = Math.round(((localOffset - sfOffset) / 60) * 10) / 10;
+
+  if (Math.abs(diffHours) < 0.05) {
+    return `same timezone as Jason (${localTz})`;
+  }
+  const absH = Math.abs(diffHours);
+  const label = `${absH}h ${diffHours > 0 ? "ahead of" : "behind"} Jason`;
+  return `${label} (${localTz})`;
+}
+
+function formatRelativeTime(isoString) {
+  if (!isoString) return "";
+  const ts = Date.parse(isoString);
+  if (!Number.isFinite(ts)) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  const diffMo = Math.floor(diffDay / 30);
+  if (diffMo < 12) return `${diffMo}mo ago`;
+  return `${Math.floor(diffMo / 12)}y ago`;
+}
+
+function probeWebGLInfo() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    if (!gl) return { version: "Unavailable", renderer: "None" };
+    const version = gl instanceof WebGL2RenderingContext ? "WebGL2" : "WebGL1";
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = dbg
+      ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+      : gl.getParameter(gl.RENDERER);
+    gl.getExtension("WEBGL_lose_context")?.loseContext?.();
+    return { version, renderer: String(renderer || "Hardware/Software GPU") };
+  } catch {
+    return { version: "Unavailable", renderer: "Unknown" };
+  }
+}
 
 export class TerminalWidget {
   constructor(
@@ -49,18 +145,23 @@ export class TerminalWidget {
       portfolioData,
       onNavigateSection,
       onFilterSkills,
+      onFocusContactForm,
     } = {}
   ) {
     this.mountEl = mountEl;
     this.portfolioData = portfolioData || {};
     this.onNavigateSection = onNavigateSection || null;
     this.onFilterSkills = onFilterSkills || null;
+    this.onFocusContactForm = onFocusContactForm || null;
 
     this.history = [];
     this.historyIndex = -1;
     this.draftInput = "";
     this._awake = false;
+    this._disposed = false;
     this._wakeTimers = [];
+    this._ghCache = null;
+    this._ghPromise = null;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onContainerClick = this._handleContainerClick.bind(this);
@@ -82,8 +183,9 @@ export class TerminalWidget {
             <span class="cli-status-badge" data-cli-status>standby</span>
           </div>
           <div class="cli-quick-pills">
-            <button type="button" class="cli-quick-pill" data-cli-run="whoami">whoami</button>
-            <button type="button" class="cli-quick-pill" data-cli-run="ls experience">ls experience</button>
+            <button type="button" class="cli-quick-pill" data-cli-run="repos">repos</button>
+            <button type="button" class="cli-quick-pill" data-cli-run="time">time</button>
+            <button type="button" class="cli-quick-pill" data-cli-run="ping">ping</button>
             <button type="button" class="cli-quick-pill" data-cli-run="help">help</button>
           </div>
         </div>
@@ -99,7 +201,7 @@ export class TerminalWidget {
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="type 'help', 'whoami', or 'filter languages'..."
+            placeholder="type 'repos', 'time', 'ping', or 'help'..."
             aria-label="Terminal command input"
           />
         </div>
@@ -117,12 +219,89 @@ export class TerminalWidget {
   }
 
   _printStandby() {
-    this._appendLine("shell standby — scroll into view or click to wake...", "muted");
+    this._appendLine("projection standby — scroll into view or click to wake...", "muted");
   }
 
   _clearWakeTimers() {
     this._wakeTimers.forEach((id) => clearTimeout(id));
     this._wakeTimers = [];
+  }
+
+  async _fetchGitHubData() {
+    if (this._ghCache) return this._ghCache;
+    if (this._ghPromise) return this._ghPromise;
+
+    const handle = this.portfolioData?.PROFILE?.handle || "jw7914";
+    this._ghPromise = (async () => {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+      try {
+        const opts = controller ? { signal: controller.signal } : {};
+        const [userRes, reposRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${encodeURIComponent(handle)}`, opts),
+          fetch(
+            `https://api.github.com/users/${encodeURIComponent(handle)}/repos?sort=updated&per_page=5`,
+            opts
+          ),
+        ]);
+
+        if (!userRes.ok || !reposRes.ok) {
+          return { ok: false, status: userRes.ok ? reposRes.status : userRes.status };
+        }
+
+        const [user, repos] = await Promise.all([userRes.json(), reposRes.json()]);
+        const result = {
+          ok: true,
+          publicRepos: Number(user?.public_repos) || (Array.isArray(repos) ? repos.length : 0),
+          repos: Array.isArray(repos) ? repos.slice(0, 5) : [],
+        };
+        this._ghCache = result;
+        return result;
+      } catch {
+        return { ok: false, status: 0 };
+      } finally {
+        if (timer) clearTimeout(timer);
+        this._ghPromise = null;
+      }
+    })();
+
+    return this._ghPromise;
+  }
+
+  _renderLiveStatusLines() {
+    const now = new Date();
+    const sfClock = formatClock(now, "America/Los_Angeles");
+    const offsetText = describeOffsetFromSF(now);
+    const handle = this.portfolioData?.PROFILE?.handle || "jw7914";
+    const ghUrl = this.portfolioData?.PROFILE?.githubUrl || "https://github.com/jw7914";
+
+    this._appendLine(`SF Bay Area (PT)  ·  ${sfClock}  (${offsetText})`, "system");
+
+    const ghLine = this._appendLine(
+      `GitHub (@${handle})  ·  fetching latest public activity...`,
+      "muted"
+    );
+
+    this._appendLine(
+      "Commands: repos · time · ping · env · copy · open · contact · focus · help",
+      "muted"
+    );
+
+    this._fetchGitHubData().then((data) => {
+      if (this._disposed || !ghLine || !ghLine.isConnected) return;
+      if (data.ok) {
+        const latest = data.repos[0];
+        const latestPart = latest
+          ? ` · latest: ${latest.name} (${formatRelativeTime(latest.pushed_at || latest.updated_at)})`
+          : "";
+        ghLine.className = "term-line term-line--accent";
+        ghLine.textContent = `GitHub (@${handle})  ·  ${data.publicRepos} public repos${latestPart}`;
+      } else {
+        ghLine.className = "term-line term-line--muted";
+        ghLine.innerHTML = `GitHub (@${escapeHtml(handle)})  ·  live API unavailable — <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`;
+      }
+      this._scrollToBottom();
+    });
   }
 
   wakeUp({ instant = false } = {}) {
@@ -139,15 +318,11 @@ export class TerminalWidget {
       this.outputEl.innerHTML = "";
     }
 
-    const p = this.portfolioData.PROFILE || {};
-    const bootSummary = `${p.name || "Jason Wu"} — ${p.role || "Software Engineer @ Google"} (YouTube GenAI Video Infra) · ${p.location || "San Francisco Bay Area"}`;
-    const eduLine = `${p.school || "NYU Tandon School of Engineering"} — ${p.degree || "B.S. in Computer Science · Minor in Cybersecurity"}`;
+    const cmdText = "status --live";
 
     if (instant) {
-      this._appendCommandEcho("whoami");
-      this._appendLine(bootSummary, "system");
-      this._appendLine(eduLine, "default");
-      this._appendLine("Type 'help' for available commands · Tab to autocomplete · Up/Down for history.", "muted");
+      this._appendCommandEcho(cmdText);
+      this._renderLiveStatusLines();
       return;
     }
 
@@ -157,30 +332,17 @@ export class TerminalWidget {
     this.outputEl.appendChild(cmdDiv);
     const typingEl = cmdDiv.querySelector("[data-typing-cmd]");
 
-    const cmdText = "whoami";
     for (let i = 1; i <= cmdText.length; i += 1) {
       const t = setTimeout(() => {
         if (typingEl) typingEl.textContent = cmdText.slice(0, i);
-      }, i * 34);
+      }, i * 24);
       this._wakeTimers.push(t);
     }
 
-    const baseDelay = cmdText.length * 34 + 90;
     this._wakeTimers.push(
-      setTimeout(() => this._appendLine(bootSummary, "system"), baseDelay)
-    );
-    this._wakeTimers.push(
-      setTimeout(() => this._appendLine(eduLine, "default"), baseDelay + 110)
-    );
-    this._wakeTimers.push(
-      setTimeout(
-        () =>
-          this._appendLine(
-            "Type 'help' for available commands · Tab to autocomplete · Up/Down for history.",
-            "muted"
-          ),
-        baseDelay + 220
-      )
+      setTimeout(() => {
+        if (!this._disposed) this._renderLiveStatusLines();
+      }, cmdText.length * 24 + 80)
     );
   }
 
@@ -248,7 +410,6 @@ export class TerminalWidget {
   }
 
   _getAutocompleteCandidates(tokens, endsWithSpace) {
-    const expIds = (this.portfolioData.EXPERIENCES || []).map((x) => x.id);
     const skillGroups = ["all", ...(this.portfolioData.SKILL_GROUPS || []).map((g) => g.id)];
 
     if (tokens.length === 0 || (tokens.length === 1 && !endsWithSpace)) {
@@ -259,17 +420,14 @@ export class TerminalWidget {
     const arg = endsWithSpace ? "" : tokens[1] || "";
     const base = `${tokens[0]} `;
 
-    if (cmd === "goto" || cmd === "cd") {
-      return { prefix: arg, pool: CANONICAL_SECTIONS, base };
+    if (cmd === "copy") {
+      return { prefix: arg, pool: ["github", "linkedin", "url"], base };
     }
-    if (cmd === "ls") {
-      return { prefix: arg, pool: ["experience", "skills"], base };
+    if (cmd === "open") {
+      return { prefix: arg, pool: ["github", "linkedin"], base };
     }
-    if (cmd === "filter") {
+    if (cmd === "focus") {
       return { prefix: arg, pool: skillGroups, base };
-    }
-    if (cmd === "cat") {
-      return { prefix: arg, pool: [...expIds, "profile"], base };
     }
     return { prefix: arg, pool: [], base };
   }
@@ -324,153 +482,238 @@ export class TerminalWidget {
       case "?":
         this._cmdHelp();
         break;
-      case "whoami":
-        this._cmdWhoami();
+      case "status":
+        this._renderLiveStatusLines();
         break;
-      case "ls":
-        this._cmdLs(args);
+      case "repos":
+      case "github":
+        this._cmdRepos();
         break;
-      case "cat":
-        this._cmdCat(args);
+      case "time":
+        this._cmdTime();
         break;
-      case "goto":
-      case "cd":
-        this._cmdGoto(args);
+      case "ping":
+        this._cmdPing();
         break;
-      case "filter":
-        this._cmdFilter(args);
+      case "env":
+      case "sysinfo":
+        this._cmdEnv();
         break;
-      case "links":
-        this._cmdLinks();
+      case "copy":
+        this._cmdCopy(args);
+        break;
+      case "open":
+        this._cmdOpen(args);
+        break;
+      case "contact":
+      case "message":
+        this._cmdContact();
+        break;
+      case "focus":
+        this._cmdFocus(args);
         break;
       case "clear":
       case "cls":
         this.outputEl.innerHTML = "";
         break;
       default:
-        this._appendLine(`command not found: ${cmd}. Type 'help' for available commands.`, "error");
+        this._appendLine(
+          `command not found: ${cmd}. Type 'help' to see live utilities.`,
+          "error"
+        );
         break;
     }
   }
 
   _cmdHelp() {
     const lines = [
-      "Available commands:",
-      "  whoami                               Show profile and education",
-      "  ls [experience|skills]               List sections or entries",
-      "  cat <experience-id|profile>          Print role or profile details",
-      "  goto <section>                       Scroll to about|experience|skills|terminal|contact",
-      "  filter <all|languages|frameworks|databases|tools>  Filter 3D skills orbit",
-      "  links                                Show GitHub, LinkedIn, and jw7914.com URLs",
-      "  clear                                Clear terminal output",
+      "Available utilities:",
+      "  repos                                 Fetch 5 most recently updated GitHub repos",
+      "  time                                  Live SF, NYC, UTC & local timezone sync",
+      "  ping                                  Measure live HTTP round-trip latency",
+      "  env                                   Display viewport, WebGL2 GPU & client info",
+      "  copy <github|linkedin|url>            Copy link directly to clipboard",
+      "  open <github|linkedin>                Open profile in a new tab",
+      "  contact                               Jump to Get in Touch & focus message form",
+      "  focus <all|languages|frameworks|databases|tools>  Filter 3D skills orbit",
+      "  clear                                 Clear terminal output",
     ];
     lines.forEach((line, idx) => this._appendLine(line, idx === 0 ? "system" : "default"));
   }
 
-  _cmdWhoami() {
-    const p = this.portfolioData.PROFILE || {};
-    this._appendLine(`${p.name || "Jason Wu"} (${p.handle || "jw7914"})`, "system");
-    this._appendLine(`${p.role || "Software Engineer @ Google"} · ${p.location || "San Francisco Bay Area"}`, "accent");
-    this._appendLine(
-      `${p.school || "NYU Tandon School of Engineering"} — ${p.degree || "B.S. in Computer Science · Minor in Cybersecurity"}`,
-      "default"
+  _cmdRepos() {
+    const handle = this.portfolioData?.PROFILE?.handle || "jw7914";
+    const ghUrl = this.portfolioData?.PROFILE?.githubUrl || "https://github.com/jw7914";
+    const statusLine = this._appendLine(
+      `Fetching latest public repositories for @${handle}...`,
+      "muted"
     );
-    if (p.bio) this._appendLine(p.bio, "muted");
-  }
 
-  _cmdLs(args) {
-    const target = (args[0] || "").toLowerCase();
-    if (!target) {
-      this._appendLine(CANONICAL_SECTIONS.map((s) => `${s}/`).join("   "), "system");
-      this._appendLine("Try: 'ls experience' or 'ls skills'.", "muted");
-      return;
-    }
-
-    if (target === "experience" || target === "exp") {
-      (this.portfolioData.EXPERIENCES || []).forEach((e) => {
-        this._appendLine(`  ${e.id.padEnd(18)} ${e.role} @ ${e.company} (${e.date})`, "default");
-      });
-      return;
-    }
-
-    if (target === "skills") {
-      const groupFilter = (args[1] || "").toLowerCase();
-      const groups = this.portfolioData.SKILL_GROUPS || [];
-      const filtered = groupFilter
-        ? groups.filter((g) => g.id.toLowerCase() === groupFilter)
-        : groups;
-      if (!filtered.length) {
-        this._appendLine(`Unknown group '${groupFilter}'. Try: languages, frameworks, databases, tools.`, "error");
+    this._fetchGitHubData().then((data) => {
+      if (this._disposed) return;
+      if (!data.ok || !data.repos.length) {
+        if (statusLine && statusLine.isConnected) {
+          statusLine.className = "term-line term-line--muted";
+          statusLine.innerHTML = `GitHub API rate-limited or offline — browse directly: <a class="term-link" href="${escapeHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ghUrl)}</a>`;
+        }
         return;
       }
-      filtered.forEach((g) => {
-        const list = (g.skills || []).map((s) => s.name).join(", ");
-        this._appendLine(`  ${g.category}: ${list}`, "default");
+
+      if (statusLine && statusLine.isConnected) {
+        statusLine.className = "term-line term-line--system";
+        statusLine.textContent = `Latest GitHub repositories (@${handle} · ${data.publicRepos} public):`;
+      }
+
+      data.repos.forEach((repo) => {
+        const name = String(repo.name || "").padEnd(22);
+        const lang = String(repo.language || "—").padEnd(12);
+        const stars = `★ ${repo.stargazers_count ?? 0}`.padEnd(6);
+        const updated = formatRelativeTime(repo.pushed_at || repo.updated_at);
+        const href = repo.html_url || ghUrl;
+        this._appendHtmlLine(
+          `  <a class="term-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a> ${escapeHtml(lang)} ${escapeHtml(stars)} ${escapeHtml(updated)}`
+        );
       });
-      return;
-    }
-
-    this._appendLine(`ls: cannot access '${target}': No such directory`, "error");
+    });
   }
 
-  _cmdCat(args) {
-    const query = (args[0] || "").toLowerCase();
-    if (!query) {
-      this._appendLine("Usage: cat <experience-id|profile>", "error");
-      return;
-    }
-
-    if (query === "profile" || query === "about") {
-      this._cmdWhoami();
-      return;
-    }
-
-    const exp = (this.portfolioData.EXPERIENCES || []).find((e) => e.id.toLowerCase() === query);
-    if (exp) {
-      this._appendLine(`${exp.role} — ${exp.company}`, "system");
-      this._appendLine(`Dates: ${exp.date} | Tags: ${(exp.tags || []).join(", ")}`, "muted");
-      (exp.bullets || []).forEach((b) => this._appendLine(`  • ${b}`, "default"));
-      return;
-    }
-
-    this._appendLine(`cat: ${query}: Not found. Run 'ls experience'.`, "error");
+  _cmdTime() {
+    const now = new Date();
+    const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
+    this._appendLine(`  San Francisco  ${formatClock(now, "America/Los_Angeles")}`, "system");
+    this._appendLine(`  New York       ${formatClock(now, "America/New_York")}`, "default");
+    this._appendLine(`  UTC            ${formatClock(now, "UTC")}`, "default");
+    this._appendLine(`  Your Local     ${formatClock(now, localTz)}`, "default");
+    this._appendLine(`  Offset         ${describeOffsetFromSF(now)}`, "accent");
   }
 
-  _cmdGoto(args) {
-    const raw = (args[0] || "").toLowerCase();
-    const section = SECTION_ALIASES[raw];
-    if (!section) {
-      this._appendLine(`Usage: goto <${CANONICAL_SECTIONS.join("|")}>`, "error");
-      return;
-    }
-    this.onNavigateSection?.(section);
-    this._appendLine(`Scrolling to #${section}...`, "accent");
+  _cmdPing() {
+    const origin = window.location.origin;
+    const probeUrl = `${origin}/logo.svg`;
+    const statusLine = this._appendLine(`PING ${origin} ...`, "muted");
+
+    (async () => {
+      const samples = [];
+      for (let i = 1; i <= 3; i += 1) {
+        const t0 = performance.now();
+        try {
+          const res = await fetch(`${probeUrl}?t=${Date.now()}-${i}`, {
+            method: "HEAD",
+            cache: "no-store",
+          });
+          const ms = Math.max(0.1, performance.now() - t0);
+          samples.push(ms);
+          if (!this._disposed) {
+            this._appendLine(
+              `  seq=${i}  status=${res.status}  time=${ms.toFixed(1)} ms`,
+              "default"
+            );
+          }
+        } catch {
+          if (!this._disposed) {
+            this._appendLine(`  seq=${i}  request timed out`, "error");
+          }
+        }
+      }
+
+      if (!this._disposed && samples.length) {
+        const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+        const min = Math.min(...samples);
+        const max = Math.max(...samples);
+        if (statusLine && statusLine.isConnected) {
+          statusLine.className = "term-line term-line--system";
+          statusLine.textContent = `PING ${origin} (${samples.length}/3 replies):`;
+        }
+        this._appendLine(
+          `  rtt min/avg/max = ${min.toFixed(1)} / ${avg.toFixed(1)} / ${max.toFixed(1)} ms`,
+          "accent"
+        );
+      }
+    })();
   }
 
-  _cmdFilter(args) {
+  _cmdEnv() {
+    const gpu = probeWebGLInfo();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown";
+    const darkScheme = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    this._appendLine("Client runtime telemetry:", "system");
+    this._appendLine(
+      `  Viewport        ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR`,
+      "default"
+    );
+    this._appendLine(`  Graphics        ${gpu.version} · ${gpu.renderer}`, "default");
+    this._appendLine(`  Timezone        ${tz} (${navigator.language || "en-US"})`, "default");
+    this._appendLine(
+      `  Preferences     color-scheme: ${darkScheme ? "dark" : "light"} · reduced-motion: ${reducedMotion ? "on" : "off"}`,
+      "muted"
+    );
+  }
+
+  _cmdCopy(args) {
+    const target = (args[0] || "").toLowerCase();
+    const p = this.portfolioData.PROFILE || {};
+    const map = {
+      github: { label: "GitHub URL", value: p.githubUrl || "https://github.com/jw7914" },
+      linkedin: {
+        label: "LinkedIn URL",
+        value: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
+      },
+      url: { label: "Page URL", value: window.location.href },
+    };
+
+    const entry = map[target];
+    if (!entry) {
+      this._appendLine("Usage: copy <github|linkedin|url>", "error");
+      return;
+    }
+
+    copyText(entry.value).then((ok) => {
+      if (this._disposed) return;
+      this._appendLine(
+        ok ? `Copied ${entry.label}: ${entry.value}` : `Copy failed — ${entry.value}`,
+        ok ? "accent" : "error"
+      );
+    });
+  }
+
+  _cmdOpen(args) {
+    const target = (args[0] || "").toLowerCase();
+    const p = this.portfolioData.PROFILE || {};
+    const map = {
+      github: p.githubUrl || "https://github.com/jw7914",
+      linkedin: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/",
+    };
+
+    const url = map[target];
+    if (!url) {
+      this._appendLine("Usage: open <github|linkedin>", "error");
+      return;
+    }
+
+    window.open(url, "_blank", "noopener,noreferrer");
+    this._appendHtmlLine(
+      `Opened → <a class="term-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`,
+      "accent"
+    );
+  }
+
+  _cmdContact() {
+    this._appendLine("Jumping to Get in Touch and focusing message form...", "accent");
+    this.onFocusContactForm?.();
+  }
+
+  _cmdFocus(args) {
     const group = (args[0] || "all").toLowerCase();
     const valid = new Set(["all", ...(this.portfolioData.SKILL_GROUPS || []).map((g) => g.id)]);
     if (!valid.has(group)) {
-      this._appendLine(`Usage: filter <${Array.from(valid).join("|")}>`, "error");
+      this._appendLine(`Usage: focus <${Array.from(valid).join("|")}>`, "error");
       return;
     }
     this.onFilterSkills?.(group);
     this.onNavigateSection?.("skills");
-    this._appendLine(`Filtered skills to '${group}' → #skills`, "accent");
-  }
-
-  _cmdLinks() {
-    const p = this.portfolioData.PROFILE || {};
-    const links = [
-      { label: "GitHub   ", url: p.githubUrl || "https://github.com/jw7914" },
-      { label: "LinkedIn ", url: p.linkedinUrl || "https://www.linkedin.com/in/jw7914/" },
-      { label: "Portfolio", url: p.portfolioUrl || "https://jw7914.com" },
-    ];
-    links.forEach(({ label, url }) => {
-      this._appendHtmlLine(
-        `${escapeHtml(label)} → <a class="term-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`
-      );
-    });
+    this._appendLine(`Focused 3D skills orbit on '${group}' → #skills`, "accent");
   }
 
   _appendCommandEcho(cmdText) {
@@ -479,6 +722,7 @@ export class TerminalWidget {
     div.innerHTML = `<span class="term-prompt-tag">~/jason-wu $</span>${escapeHtml(cmdText)}`;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
+    return div;
   }
 
   _appendLine(text, variant = "default") {
@@ -487,6 +731,7 @@ export class TerminalWidget {
     div.textContent = text;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
+    return div;
   }
 
   _appendHtmlLine(html, variant = "default") {
@@ -495,6 +740,7 @@ export class TerminalWidget {
     div.innerHTML = html;
     this.outputEl.appendChild(div);
     this._scrollToBottom();
+    return div;
   }
 
   _scrollToBottom() {
@@ -504,6 +750,7 @@ export class TerminalWidget {
   }
 
   dispose() {
+    this._disposed = true;
     this._clearWakeTimers();
     this.inputEl?.removeEventListener("keydown", this._onKeyDown);
     this.inputEl?.removeEventListener("focus", this._onInputFocus);

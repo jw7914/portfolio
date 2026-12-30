@@ -885,49 +885,179 @@ img {
 }
 
 /* ==========================================================================
-   Section 4: Dedicated Terminal (#terminal) — Scroll-Driven 3D Wake Stage
+   Section 4: Dedicated Terminal (#terminal) — Architectural Optical Projection
    ========================================================================== */
 
 .terminal-section {
-  padding: 84px 0 92px;
+  padding: 84px 0 88px;
 }
 
 .terminal-scroll-stage {
+  position: relative;
   perspective: 1200px;
-  perspective-origin: 50% 42%;
-  max-width: 920px;
+  perspective-origin: 50% 44%;
+  max-width: 900px;
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 22px;
 }
 
 .terminal-3d-shell {
   position: relative;
-  padding: 10px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(39, 39, 46, 0.72) 0%, rgba(16, 16, 20, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, calc(0.06 + var(--wake, 0) * 0.12));
+  z-index: 3;
+  width: 100%;
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(13, 15, 22, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 197, 255, calc(0.08 + var(--wake, 0) * 0.14));
   box-shadow:
-    0 calc(36px - var(--wake, 0) * 14px) calc(68px - var(--wake, 0) * 18px) rgba(0, 0, 0, calc(0.45 + var(--wake, 0) * 0.25)),
-    0 0 calc(var(--wake, 0) * 44px) rgba(96, 165, 250, calc(var(--wake, 0) * 0.08));
+    0 calc(30px - var(--wake, 0) * 12px) calc(62px - var(--wake, 0) * 16px) rgba(0, 0, 0, calc(0.42 + var(--wake, 0) * 0.24)),
+    0 18px calc(var(--wake, 0) * 44px) -14px rgba(96, 165, 250, calc(var(--wake, 0) * 0.22)),
+    inset 0 -1px 0 rgba(191, 219, 254, calc(var(--wake, 0) * 0.26));
   transform-style: preserve-3d;
-  transform-origin: 50% 55%;
-  will-change: transform, opacity;
+  transform-origin: 50% 72%;
+  filter: blur(calc((1 - var(--wake, 0)) * 2.5px));
+  will-change: transform, opacity, filter;
 }
 
 .terminal-bezel-glow {
   position: absolute;
   top: -1px;
-  left: 10%;
-  right: 10%;
+  left: 12%;
+  right: 12%;
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.26) 32%,
-    rgba(96, 165, 250, 0.7) 50%,
-    rgba(255, 255, 255, 0.26) 68%,
+    rgba(224, 242, 254, 0.24) 32%,
+    rgba(147, 197, 253, 0.62) 50%,
+    rgba(224, 242, 254, 0.24) 68%,
     transparent 100%
   );
   opacity: var(--wake, 0);
+  pointer-events: none;
+}
+
+.terminal-bottom-catchlight {
+  position: absolute;
+  bottom: -1px;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(147, 197, 253, 0.34) 24%,
+    rgba(224, 242, 254, 0.72) 50%,
+    rgba(147, 197, 253, 0.34) 76%,
+    transparent 100%
+  );
+  opacity: calc(0.18 + var(--wake, 0) * 0.82);
+  pointer-events: none;
+}
+
+.terminal-projection-beam {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 108px;
+  margin-top: -10px;
+  margin-bottom: -3px;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  transform: scaleY(calc(0.54 + var(--wake, 0) * 0.46));
+  opacity: calc(0.18 + var(--wake, 0) * 0.82);
+  will-change: transform, opacity;
+}
+
+.terminal-beam-cone {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(8% 0%, 92% 0%, 60% 100%, 40% 100%);
+  background: linear-gradient(
+    to top,
+    rgba(191, 219, 254, 0.2) 0%,
+    rgba(147, 197, 253, 0.14) 28%,
+    rgba(96, 165, 250, 0.05) 70%,
+    rgba(96, 165, 250, 0.008) 100%
+  );
+}
+
+.terminal-beam-core {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(26% 0%, 74% 0%, 55% 100%, 45% 100%);
+  background: linear-gradient(
+    to top,
+    rgba(224, 242, 254, 0.24) 0%,
+    rgba(147, 197, 253, 0.08) 44%,
+    transparent 100%
+  );
+  filter: blur(5px);
+}
+
+.terminal-beam-rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.terminal-projector-base {
+  position: relative;
+  z-index: 2;
+  width: 240px;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #2b2b33 0%, #15151a 56%, #0c0c0f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.terminal-projector-lens {
+  width: 112px;
+  height: 3px;
+  border-radius: 9999px;
+  margin-top: -5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #60a5fa 20%,
+    #e0f2fe 50%,
+    #60a5fa 80%,
+    transparent 100%
+  );
+  opacity: calc(0.28 + var(--wake, 0) * 0.72);
+  box-shadow:
+    0 0 calc(8px + var(--wake, 0) * 14px) rgba(147, 197, 253, calc(0.35 + var(--wake, 0) * 0.55)),
+    0 -3px calc(6px + var(--wake, 0) * 12px) rgba(224, 242, 254, calc(0.25 + var(--wake, 0) * 0.45));
+}
+
+.terminal-projector-pool {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 340px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(96, 165, 250, calc(0.08 + var(--wake, 0) * 0.18)) 0%,
+    rgba(96, 165, 250, 0.04) 48%,
+    transparent 75%
+  );
+  filter: blur(6px);
   pointer-events: none;
 }
 
@@ -940,9 +1070,9 @@ img {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 416px;
-  border-radius: 13px;
-  background: #0b0b0e;
+  height: 404px;
+  border-radius: 12px;
+  background: rgba(11, 12, 16, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.07);
   overflow: hidden;
 }
@@ -1578,6 +1708,18 @@ img {
 
   .cli-terminal {
     height: 360px;
+  }
+
+  .terminal-projection-beam {
+    height: 76px;
+  }
+
+  .terminal-projector-base {
+    width: 184px;
+  }
+
+  .terminal-projector-pool {
+    width: 240px;
   }
 
   .cli-quick-pills {

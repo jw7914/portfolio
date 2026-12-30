@@ -157,6 +157,11 @@ export class PageApp {
       onFilterSkills: (groupId) => {
         this.setActiveSkillFilter(groupId, { notify: true });
       },
+      onFocusContactForm: () => {
+        this.scrollToSection("contact");
+        const nameInput = this.rootEl.querySelector("#name");
+        setTimeout(() => nameInput?.focus?.({ preventScroll: true }), 420);
+      },
     });
   }
 
@@ -319,6 +324,7 @@ export class PageApp {
     if (this._prefersReducedMotion) {
       this.terminal3dEl.style.transform = "translate3d(0, 0px, 0) rotateX(0deg) scale(1)";
       this.terminal3dEl.style.opacity = "1";
+      this.terminalStageEl.style.setProperty("--wake", "1");
       this.terminal3dEl.style.setProperty("--wake", "1");
       if (!this._terminalAwoke) {
         this._terminalAwoke = true;
@@ -337,14 +343,16 @@ export class PageApp {
     const p = clamp((startY - rect.top) / Math.max(1, startY - endY), 0, 1);
     const e = 1 - Math.pow(1 - p, 2.2);
 
-    const rotX = (1 - e) * 26;
-    const scale = 0.9 + e * 0.1;
-    const transY = (1 - e) * 44;
-    const opacity = 0.38 + e * 0.62;
+    const rotX = (1 - e) * 34;
+    const scale = 0.84 + e * 0.16;
+    const transY = (1 - e) * 74;
+    const opacity = 0.24 + e * 0.76;
+    const wakeStr = e.toFixed(3);
 
     this.terminal3dEl.style.transform = `translate3d(0, ${transY.toFixed(1)}px, 0) rotateX(${rotX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     this.terminal3dEl.style.opacity = opacity.toFixed(3);
-    this.terminal3dEl.style.setProperty("--wake", e.toFixed(3));
+    this.terminalStageEl.style.setProperty("--wake", wakeStr);
+    this.terminal3dEl.style.setProperty("--wake", wakeStr);
 
     if (p >= 0.55 && !this._terminalAwoke) {
       this._terminalAwoke = true;
