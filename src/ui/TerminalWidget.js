@@ -77,20 +77,6 @@ function formatLastLogin(date) {
   }
 }
 
-function formatClock(date, timeZone) {
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hour: "numeric",
-      minute: "2-digit",
-      second: "2-digit",
-      timeZoneName: "short",
-    }).format(date);
-  } catch {
-    return date.toLocaleTimeString();
-  }
-}
-
 function getTimeZoneOffsetMinutes(date, timeZone) {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -119,17 +105,15 @@ function getTimeZoneOffsetMinutes(date, timeZone) {
 }
 
 function describeOffsetFromSF(date) {
-  const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
   const sfOffset = getTimeZoneOffsetMinutes(date, "America/Los_Angeles");
   const localOffset = -date.getTimezoneOffset();
   const diffHours = Math.round(((localOffset - sfOffset) / 60) * 10) / 10;
 
   if (Math.abs(diffHours) < 0.05) {
-    return `same timezone as Jason (${localTz})`;
+    return "same timezone as SF";
   }
   const absH = Math.abs(diffHours);
-  const label = `${absH}h ${diffHours > 0 ? "ahead of" : "behind"} Jason`;
-  return `${label} (${localTz})`;
+  return `${absH}h ${diffHours > 0 ? "ahead of" : "behind"} SF`;
 }
 
 function formatRelativeTime(isoString) {
@@ -195,7 +179,7 @@ export class TerminalWidget {
     this._ghPromise = null;
     this._motdCache = null;
     this._pingProbePromise = null;
-    this._latencyLineEl = null;
+    this._latencyValEl = null;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onFormSubmit = (e) => e.preventDefault();
@@ -422,16 +406,21 @@ export class TerminalWidget {
     if (!this._motdCache) {
       const now = new Date();
       const gpu = probeWebGLInfo();
-      const sfClock = formatClock(now, "America/Los_Angeles");
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown";
+      const lang = navigator.language || "en-US";
       const offsetText = describeOffsetFromSF(now);
+      const darkScheme = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       const origin = window.location.origin;
 
       this._motdCache = {
         origin,
         loginText: `Last login: ${formatLastLogin(now)} on ttys001 — jw7914.com`,
-        hostText: `  host      San Francisco, CA · ${sfClock} (${offsetText})`,
-        clientText: `  client    ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x · ${gpu.version} (${gpu.renderer})`,
-        latencyText: `  latency   probing ${origin} ...`,
+        viewportVal: `${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR`,
+        graphicsVal: `${gpu.version} · ${gpu.renderer}`,
+        timezoneVal: `${tz} (${lang}) · ${offsetText}`,
+        prefsVal: `color-scheme: ${darkScheme ? "dark" : "light"} · reduced-motion: ${reducedMotion ? "on" : "off"}`,
+        latencyVal: "probing ...",
         latencyTone: "muted",
         probed: false,
       };
@@ -462,23 +451,53 @@ export class TerminalWidget {
           const min = Math.min(...samples);
           const max = Math.max(...samples);
           cache.latencyTone = "accent";
-          cache.latencyText = `  latency   ${avg.toFixed(1)} ms avg to ${cache.origin} (min ${min.toFixed(1)} / max ${max.toFixed(1)} ms)`;
+          cache.latencyVal = `${avg.toFixed(1)} ms avg (min ${min.toFixed(1)} / max ${max.toFixed(1)} ms)`;
         } else {
           cache.latencyTone = "muted";
-          cache.latencyText = `  latency   live probe unavailable (${cache.origin})`;
+          cache.latencyVal = "probe unavailable";
         }
 
         if (this._disposed) return;
-        const el = this._latencyLineEl;
+        const el = this._latencyValEl;
         if (el && el.isConnected) {
-          el.className = `term-line term-line--${cache.latencyTone}`;
-          el.textContent = cache.latencyText;
+          el.className = `term-kv-val term-kv-val--${cache.latencyTone}`;
+          el.textContent = cache.latencyVal;
           this._scrollToBottom();
         }
       })();
     }
 
     return this._motdCache;
+  }
+
+  _appendKvTable(rows) {
+    const table = document.createElement("div");
+    table.className = "term-kv-table";
+    const rowEls = [];
+    const valEls = {};
+
+    rows.forEach(({ key, value, tone }) => {
+      const row = document.createElement("div");
+      row.className = "term-kv-row";
+
+      const keyEl = document.createElement("span");
+      keyEl.className = "term-kv-key";
+      keyEl.textContent = key;
+
+      const valEl = document.createElement("span");
+      valEl.className = `term-kv-val${tone ? ` term-kv-val--${tone}` : ""}`;
+      valEl.textContent = value;
+
+      row.appendChild(keyEl);
+      row.appendChild(valEl);
+      table.appendChild(row);
+      rowEls.push(row);
+      valEls[key] = valEl;
+    });
+
+    this.outputEl.appendChild(table);
+    this._scrollToBottom();
+    return { table, rowEls, valEls };
   }
 
   renderDefaultView() {
@@ -489,10 +508,14 @@ export class TerminalWidget {
     const cache = this._ensureMotdCache();
 
     const loginLine = this._appendLine(cache.loginText, "muted");
-    const hostLine = this._appendLine(cache.hostText, "system");
-    const clientLine = this._appendLine(cache.clientText, "default");
-    const latencyLine = this._appendLine(cache.latencyText, cache.latencyTone);
-    this._latencyLineEl = latencyLine;
+    const { rowEls, valEls } = this._appendKvTable([
+      { key: "Viewport", value: cache.viewportVal },
+      { key: "Graphics", value: cache.graphicsVal },
+      { key: "Timezone", value: cache.timezoneVal },
+      { key: "Preferences", value: cache.prefsVal },
+      { key: "Latency", value: cache.latencyVal, tone: cache.latencyTone },
+    ]);
+    this._latencyValEl = valEls.Latency || null;
 
     const cmdWord = (c) =>
       `<button type="button" class="term-cmd-link" data-cli-run="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
@@ -502,7 +525,7 @@ export class TerminalWidget {
       "muted"
     );
 
-    this._bootLines = [loginLine, hostLine, clientLine, latencyLine, hintLine];
+    this._bootLines = [loginLine, ...rowEls, hintLine];
   }
 
   wakeUp() {
@@ -527,7 +550,7 @@ export class TerminalWidget {
     if (!this._awake) return;
 
     const reveal = (threshold) => Math.min(1, Math.max(0, (m - threshold) / 0.14));
-    const thresholds = [0.36, 0.43, 0.50, 0.57, 0.65];
+    const thresholds = [0.36, 0.42, 0.46, 0.50, 0.54, 0.58, 0.65];
     this._bootLines.forEach((el, idx) => {
       if (el) el.style.opacity = reveal(thresholds[idx] ?? 0.65).toFixed(3);
     });
@@ -1315,22 +1338,23 @@ export class TerminalWidget {
   }
 
   _cmdEnv() {
+    const now = new Date();
     const gpu = probeWebGLInfo();
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Unknown";
+    const lang = navigator.language || "en-US";
+    const offsetText = describeOffsetFromSF(now);
     const darkScheme = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-    this._appendLine("Client runtime telemetry:", "system");
-    this._appendLine(
-      `  Viewport        ${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR`,
-      "default"
-    );
-    this._appendLine(`  Graphics        ${gpu.version} · ${gpu.renderer}`, "default");
-    this._appendLine(`  Timezone        ${tz} (${navigator.language || "en-US"})`, "default");
-    this._appendLine(
-      `  Preferences     color-scheme: ${darkScheme ? "dark" : "light"} · reduced-motion: ${reducedMotion ? "on" : "off"}`,
-      "muted"
-    );
+    this._appendKvTable([
+      { key: "Viewport", value: `${window.innerWidth}×${window.innerHeight} @ ${window.devicePixelRatio || 1}x DPR` },
+      { key: "Graphics", value: `${gpu.version} · ${gpu.renderer}` },
+      { key: "Timezone", value: `${tz} (${lang}) · ${offsetText}` },
+      {
+        key: "Preferences",
+        value: `color-scheme: ${darkScheme ? "dark" : "light"} · reduced-motion: ${reducedMotion ? "on" : "off"}`,
+      },
+    ]);
   }
 
   _cmdCopy(args) {
